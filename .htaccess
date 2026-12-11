@@ -1,0 +1,13 @@
+# Deploy guard. The site deploys this whole repository into public_html/mane-md;
+# only the runtime files and the docs may be reachable from the web.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Never serve dotfiles (.git, .github, ...).
+    RewriteRule (^|/)\. - [F,L]
+
+    # Development-only folders and files.
+    RewriteRule ^(tests|tools|node_modules|packaging)(/|$) - [F,L]
+    RewriteRule ^package(-lock)?\.json$ - [F,L]
+</IfModule>

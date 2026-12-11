@@ -1,0 +1,5 @@
+node_modules/
+packaging/
+.DS_Store
+.idea/
+.vscode/

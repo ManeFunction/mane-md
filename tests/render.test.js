@@ -1,0 +1,113 @@
+// Run: npm test (needs the marked dev dependency: npm ci).
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+globalThis.marked = require("marked");
+const ManeMD = require("../mane-md.js");
+
+const ROOT = path.join(__dirname, "..");
+const declared = new Set(["red", "green", "gold", "cyan", "purple"]);
+const render = (md) => ManeMD.render(md, { isColorDeclared: (name) => declared.has(name) });
+
+// Unknown colors print a warning by design; keep the test output clean.
+console.warn = () => {};
+
+test("frontmatter goes to meta, not to the page", () => {
+  const { meta, html } = render("---\ntitle: Demo\nkicker: Review\nlede: \"Quoted\"\n---\nBody");
+  assert.deepEqual(meta, { title: "Demo", kicker: "Review", lede: "Quoted" });
+  assert.equal(html.trim(), "<p>Body</p>");
+});
+
+test("# heading is dropped; ## and ### get unique ids", () => {
+  const { html } = render("# Page\n## Intro\n### Intro\n## Café & tea");
+  assert.ok(!html.includes("<h1"));
+  assert.match(html, /<h2 id="intro">Intro<\/h2>/);
+  assert.match(html, /<h3 id="intro-2">Intro<\/h3>/);
+  assert.match(html, /<h2 id="cafe-tea">/);
+});
+
+test("{alert} marks the heading", () => {
+  const { html } = render("## {alert} Disclaimer\ntext");
+  assert.match(html, /<h2 id="disclaimer" class="is-alert">Disclaimer<\/h2>/);
+});
+
+test("{{dim}} text becomes a dim span", () => {
+  assert.match(render("a {{quiet}} b").html, /<span class="dim">quiet<\/span>/);
+});
+
+test("Mane MarkDown inside code stays literal", () => {
+  const { html } = render("`{{x}}` and `:::trio`\n\n```\n:::tree\n- a\n:::\n```");
+  assert.ok(html.includes("<code>{{x}}</code>"));
+  assert.ok(html.includes("<code>:::trio</code>"));
+  assert.ok(!html.includes("tree-view"));
+  assert.ok(html.includes(":::tree\n- a\n:::"));
+});
+
+test(":::trio builds a row with inferred and explicit colors", () => {
+  const { html } = render(":::trio\nSetup | a.png | one\nProblem | b.png | two\nFix | c.mp4 | three {#abc}\n:::");
+  assert.match(html, /<div class="shot-trio" data-cols="3">/);
+  assert.ok(html.includes("--item-color: var(--color-gold)"));
+  assert.ok(html.includes("--item-color: var(--color-red)"));
+  assert.ok(html.includes("--item-color: #abc"));
+  assert.match(html, /<video class="shot-video" src="c.mp4"/);
+  assert.ok(html.includes('<span class="shot-trio-desc">two</span>'));
+});
+
+test("an unknown {color} name is ignored", () => {
+  const { html } = render(":::trio\nPlain | a.png | x {nope}\n:::");
+  assert.ok(!html.includes("has-color"));
+});
+
+test(":::side puts the screenshot next to rendered text", () => {
+  const { html } = render(":::side\nNow | tall.png {cyan}\n\nBody **bold**\n:::");
+  assert.ok(html.includes('class="shot-side has-color" style="--item-color: var(--color-cyan)"'));
+  assert.ok(html.includes("<strong>bold</strong>"));
+});
+
+test(":::tree nests list items", () => {
+  const { html } = render(":::tree\n- Root\n  - Child {green}\n  - Other\n:::");
+  assert.equal((html.match(/class="tree-node"/g) || []).length, 3);
+  assert.ok(html.includes('<div class="tree-card has-color" style="--item-color: var(--color-green)">Child</div>'));
+});
+
+test(":::spoiler takes the title from the opening line or the first line", () => {
+  assert.match(render(":::spoiler Hidden\nin *it*\n:::").html, /<summary class="spoiler-summary">Hidden<\/summary>/);
+  assert.match(render(":::spoiler\nTitle here\nbody\n:::").html, /<summary class="spoiler-summary">Title here<\/summary>/);
+  assert.match(render(":::spoiler\n- item\n:::").html, /<summary class="spoiler-summary">Details<\/summary>/);
+});
+
+test(":::video {loop} makes a sound player that replays", () => {
+  const { html } = render(":::video {loop}\nTheme | v/t.mp4\n\nAbout it\n:::");
+  assert.match(html, /<video class="shot-video-sound-el" src="v\/t.mp4" controls playsinline data-loop="1"/);
+  assert.ok(html.includes('<div class="shot-video-sound-body"><p>About it</p></div>'));
+});
+
+test("labels and paths are escaped", () => {
+  const { html } = render(':::trio\n<b>x</b> | a.png?"q | d\n:::');
+  assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;"));
+  assert.ok(!html.includes('a.png?"q'));
+});
+
+test("the example renders", () => {
+  const md = fs.readFileSync(path.join(ROOT, "example", "content.mane.md"), "utf8");
+  const { meta, html } = render(md);
+  assert.ok(meta.title);
+  for (const cls of ["shot-trio", "shot-side", "tree-view", "spoiler", "is-alert", "dim"]) {
+    assert.ok(html.includes(cls), cls);
+  }
+});
+
+test("versions agree: package.json, mane-md.js, mane-md.css", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  assert.equal(ManeMD.version, pkg.version);
+  const css = fs.readFileSync(path.join(ROOT, "mane-md.css"), "utf8");
+  assert.ok(css.includes(`Mane MarkDown v${pkg.version} `), "mane-md.css header");
+});
+
+test("the CDN marked matches the tested marked", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const js = fs.readFileSync(path.join(ROOT, "mane-md.js"), "utf8");
+  assert.ok(js.includes(`npm/marked@${pkg.devDependencies.marked}/`), "update MARKED_URL and MARKED_SRI together");
+});

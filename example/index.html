@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mane MarkDown example</title>
+    <!-- One stylesheet is enough on your own page. This one loads two for the switcher:
+         the default mane-md.css and mane-style-ovrg.css, an example of a custom theme. -->
+    <link rel="stylesheet" href="../mane-md.css" data-theme="terminal" />
+    <link rel="stylesheet" href="mane-style-ovrg.css" data-theme="ovrg" disabled />
+    <script>
+      // Picks the theme from ?theme=..., then from the last choice, before the page renders.
+      (function () {
+        var KEY = "mane-md-example-theme";
+        var links = document.querySelectorAll("link[data-theme]");
+        var names = Array.prototype.map.call(links, function (l) { return l.dataset.theme; });
+        var current;
+        function apply(name) {
+          if (names.indexOf(name) < 0) name = names[0];
+          current = name;
+          links.forEach(function (l) { l.disabled = l.dataset.theme !== name; });
+          document.querySelectorAll(".theme-switch button").forEach(function (b) {
+            b.setAttribute("aria-pressed", String(b.dataset.theme === name));
+          });
+          try { localStorage.setItem(KEY, name); } catch (e) {}
+        }
+        var saved = null;
+        try { saved = localStorage.getItem(KEY); } catch (e) {}
+        apply(new URLSearchParams(location.search).get("theme") || saved);
+        document.addEventListener("click", function (e) {
+          var b = e.target.closest(".theme-switch button");
+          if (b) apply(b.dataset.theme);
+        });
+        document.addEventListener("DOMContentLoaded", function () { apply(current); });
+      })();
+    </script>
+    <style>
+      /* The switcher uses the theme's own variables, so it fits both looks. */
+      .theme-switch {
+        position: fixed;
+        top: .75rem;
+        right: 1rem;
+        z-index: 70;
+        display: flex;
+        gap: 2px;
+        padding: 2px;
+        border: 1px solid var(--line-bright);
+        border-radius: var(--radius);
+        background: var(--panel);
+        font-family: var(--font-small);
+        box-shadow: 0 .3rem 1rem rgba(0, 0, 0, .4);
+      }
+      .theme-switch span {
+        align-self: center;
+        padding: 0 .5rem 0 .4rem;
+        font-size: .8rem;
+        color: var(--muted);
+      }
+      .theme-switch button {
+        padding: .25rem .7rem;
+        border: 0;
+        border-radius: calc(var(--radius) * .6);
+        background: transparent;
+        color: var(--text-soft);
+        font: inherit;
+        font-size: .85rem;
+        cursor: pointer;
+      }
+      .theme-switch button:hover {
+        color: var(--text);
+      }
+      .theme-switch button[aria-pressed="true"] {
+        background: var(--epic);
+        color: var(--on-accent, #fff);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="theme-switch" role="group" aria-label="Theme">
+      <span>Theme</span>
+      <button type="button" data-theme="terminal" aria-pressed="true">Terminal</button>
+      <button type="button" data-theme="ovrg" aria-pressed="false">Ovrg</button>
+    </div>
+    <script src="../mane-md.js" data-src="content.mane.md"></script>
+  </body>
+</html>

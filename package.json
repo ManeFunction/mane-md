@@ -1,0 +1,23 @@
+{
+  "name": "mane-md",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mane MarkDown: Markdown with comparison rows, side shots, trees, spoilers and alerts, rendered in the browser into a document page",
+  "main": "mane-md.js",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "author": "Ilia Petrov-Komotskii (Mane Function)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ManeFunction/mane-md.git"
+  },
+  "homepage": "https://github.com/ManeFunction/mane-md#readme",
+  "bugs": {
+    "url": "https://github.com/ManeFunction/mane-md/issues"
+  },
+  "devDependencies": {
+    "marked": "15.0.12"
+  }
+}

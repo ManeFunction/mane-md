@@ -1,0 +1,1053 @@
+/*!
+ * Mane MarkDown v1.0.0 (https://github.com/ManeFunction/mane-md)
+ * Copyright (c) 2026 Ilia Petrov-Komotskii (Mane Function). MIT License.
+ *
+ * Renders a *.mane.md file into a page: GitHub-flavored Markdown (via marked) plus
+ * :::trio, :::side, :::tree, :::spoiler, :::video [{loop}] blocks, {{dim}} text,
+ * {color} tokens and "## {alert} Title" headings. The full syntax is in docs/syntax.md.
+ *
+ * Browser: <script src="mane-md.js" data-src="content.mane.md"></script> renders the
+ * page on load (data-src defaults to content.mane.md; data-manual turns that off, then
+ * call ManeMD.mount({ src })). The page shell is created when the page has no #content.
+ * Node: require("./mane-md.js").render(markdown) returns { meta, html } (needs marked).
+ */
+
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.ManeMD = api;
+})(typeof window !== "undefined" ? window : globalThis, function (root) {
+  "use strict";
+
+  const VERSION = "1.0.0";
+  const DEFAULT_SRC = "content.mane.md";
+
+  /* marked is loaded from jsDelivr when the page doesn't include it; pinned with SRI. */
+  const MARKED_URL = "https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js";
+  const MARKED_SRI = "sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+";
+
+  const SHELL_HTML = `
+    <div class="page-shell">
+      <aside class="toc-panel" aria-label="Table of contents">
+        <div class="toc-brand">
+          <p class="toc-kicker" id="doc-kicker" hidden></p>
+          <p class="toc-title" id="doc-title">Loading…</p>
+        </div>
+        <nav class="toc-nav" id="toc" aria-label="Jump to section"></nav>
+        <p class="toc-hint" id="doc-note" hidden></p>
+      </aside>
+
+      <div class="main-column">
+        <div class="main-rail">
+          <header class="doc-header" id="top">
+            <p class="doc-meta" id="doc-meta"></p>
+            <h1 class="doc-heading" id="doc-heading">Loading…</h1>
+            <p class="doc-lede" id="doc-lede"></p>
+          </header>
+
+          <main class="doc-content" id="content" aria-live="polite">
+            <div class="loading-state">Fetching content…</div>
+          </main>
+
+          <footer class="doc-footer" id="doc-footer" hidden>
+            <p id="doc-footer-text"></p>
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <div class="lightbox" id="lightbox" hidden>
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close image">
+        ×
+      </button>
+      <img id="lightbox-img" alt="" />
+      <p class="lightbox-caption" id="lightbox-caption"></p>
+    </div>`;
+
+  /** Base URL of this script, so live-preview.js loads from next to it. */
+  const SCRIPT = root.document && root.document.currentScript;
+  const BASE_URL = SCRIPT && SCRIPT.src ? SCRIPT.src.replace(/[^/]*$/, "") : "";
+
+  let CONTENT_URL = DEFAULT_SRC;
+  let els = null;
+  let isColorDeclared = defaultIsColorDeclared;
+
+  let figureCounter = 0;
+
+  const COPY_ICON = '<svg class="copy-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const CHECK_ICON = '<svg class="copy-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const FAIL_ICON = '<svg class="copy-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
+  /**
+   * Renders a .mane.md file into the page. Options:
+   *   src: URL of the .mane.md file (default content.mane.md, relative to the page)
+   */
+  async function mount(options = {}) {
+    CONTENT_URL = options.src || DEFAULT_SRC;
+    if (!root.document.getElementById("content")) {
+      root.document.body.insertAdjacentHTML("afterbegin", SHELL_HTML);
+    }
+    els = {
+      content: document.getElementById("content"),
+      toc: document.getElementById("toc"),
+      docKicker: document.getElementById("doc-kicker"),
+      docTitle: document.getElementById("doc-title"),
+      docHeading: document.getElementById("doc-heading"),
+      docLede: document.getElementById("doc-lede"),
+      docMeta: document.getElementById("doc-meta"),
+      docNote: document.getElementById("doc-note"),
+      docFooter: document.getElementById("doc-footer"),
+      docFooterText: document.getElementById("doc-footer-text"),
+      lightbox: document.getElementById("lightbox"),
+      lightboxImg: document.getElementById("lightbox-img"),
+      lightboxCaption: document.getElementById("lightbox-caption"),
+      lightboxClose: document.getElementById("lightbox-close"),
+    };
+
+    setupMobileToc();
+    setupLightbox();
+
+    try {
+      await ensureMarked();
+      const raw = await fetchMarkdown(CONTENT_URL);
+      renderAll(raw);
+      if (isLocalPreview()) loadLivePreview(raw);
+    } catch (err) {
+      console.error(err);
+      els.content.innerHTML = `
+        <div class="error-state">
+          <p><strong>Could not load <code>${CONTENT_URL}</code>.</strong></p>
+          <p>Serve this folder over HTTP (browsers block local <code>fetch</code> from <code>file://</code>):</p>
+          <div class="copy-block">
+            <pre><code>python3 -m http.server 8080</code></pre>
+            <button type="button" class="copy-btn" aria-label="Copy command" title="Copy">${COPY_ICON}</button>
+          </div>
+          <p>Then open <code>http://localhost:8080</code>.</p>
+        </div>`;
+      setupCopyButtons(els.content);
+    }
+  }
+
+  function setupCopyButtons(root) {
+    root.querySelectorAll(".copy-block").forEach((block) => {
+      const btn = block.querySelector(".copy-btn");
+      const code = block.querySelector("code");
+      if (!btn || !code) return;
+      btn.addEventListener("click", async () => {
+        const text = code.textContent;
+        let ok = false;
+        try {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        } catch {
+          // Fallback for contexts without the async clipboard API
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { ok = document.execCommand("copy"); } catch { ok = false; }
+          ta.remove();
+        }
+        btn.innerHTML = ok ? CHECK_ICON : FAIL_ICON;
+        btn.title = ok ? "Copied!" : "Copy failed";
+        btn.classList.toggle("is-copied", ok);
+        clearTimeout(btn._resetTimer);
+        btn._resetTimer = setTimeout(() => {
+          btn.innerHTML = COPY_ICON;
+          btn.title = "Copy";
+          btn.classList.remove("is-copied");
+        }, 1500);
+      });
+    });
+  }
+
+  function renderAll(raw) {
+    const { meta, html } = render(raw);
+    applyMeta(meta);
+    els.content.innerHTML = html;
+    wrapAlertSections();
+    buildToc();
+    enhanceImages();
+    enhanceVideos();
+    observeActiveSection();
+  }
+
+  /** Dev-only live preview lives in live-preview.js; only fetched on local hosts. */
+  function isLocalPreview() {
+    return (
+      /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ||
+      new URLSearchParams(location.search).has("live")
+    );
+  }
+
+  function loadLivePreview(raw) {
+    window.__maneMdLiveHost = {
+      contentUrl: CONTENT_URL,
+      fetchMarkdown,
+      render: renderAll,
+      content: els.content,
+      raw,
+    };
+    const script = document.createElement("script");
+    script.src = BASE_URL + "live-preview.js";
+    document.body.appendChild(script);
+  }
+
+  async function fetchMarkdown(url) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return res.text();
+  }
+
+  function parseFrontmatter(raw) {
+    const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+    if (!match) return { meta: {}, body: raw };
+
+    const meta = {};
+    match[1].split(/\r?\n/).forEach((line) => {
+      const idx = line.indexOf(":");
+      if (idx === -1) return;
+      const key = line.slice(0, idx).trim();
+      const value = line.slice(idx + 1).trim().replace(/^["']|["']$/g, "");
+      if (key) meta[key] = value;
+    });
+
+    return { meta, body: match[2] };
+  }
+
+  function applyMeta(meta) {
+    const title = meta.title || document.title || "Untitled";
+    document.title = title;
+    els.docTitle.textContent = title;
+    els.docHeading.textContent = title;
+    els.docLede.textContent = meta.lede || "";
+    els.docMeta.textContent = meta.meta || "";
+    if (!meta.lede) els.docLede.hidden = true;
+    if (!meta.meta) els.docMeta.hidden = true;
+    if (els.docKicker) {
+      els.docKicker.textContent = meta.kicker || "";
+      els.docKicker.hidden = !meta.kicker;
+    }
+
+    setInlineField(els.docNote, meta.note);
+    if (meta.footer) {
+      setInlineField(els.docFooterText, meta.footer);
+      els.docFooter.hidden = false;
+    } else {
+      els.docFooter.hidden = true;
+    }
+  }
+
+  function setInlineField(el, value) {
+    if (!el) return;
+    if (!value) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    el.hidden = false;
+    const marked = getMarked();
+    if (marked && typeof marked.parseInline === "function") {
+      el.innerHTML = renderInline(protectCode(value));
+    } else {
+      el.textContent = value;
+    }
+  }
+
+  /* ——— Code protection ———
+   * Fenced code blocks and inline code spans are swapped for placeholders before
+   * any Mane MarkDown syntax is processed, so examples like `:::trio` or `{{dim}}`
+   * inside code stay literal. Everything that hands text to marked goes through
+   * renderMarkdown / renderInline / plainText, which put the code back.
+   */
+  let codeStash = [];
+  const CODE_OPEN = "";
+  const CODE_CLOSE = "";
+  const CODE_MARK = /(\d+)/g;
+
+  function stashCode(code) {
+    codeStash.push(code);
+    return CODE_OPEN + (codeStash.length - 1) + CODE_CLOSE;
+  }
+
+  function protectCode(markdown) {
+    return String(markdown)
+      // Fenced blocks (``` or ~~~), closed by the same fence or the end of the file.
+      .replace(
+        /^([ \t]*)(\x60{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?(?:\n[ \t]*\2[\x60~]*[ \t]*(?=\r?\n|$)|(?![\s\S]))/gm,
+        (block, indent) => indent + stashCode(block.slice(indent.length))
+      )
+      // Inline code spans; never across a blank line.
+      .replace(
+        /(?<![\x60\\])(\x60+)(?!\x60)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!\x60)\1(?!\x60)/g,
+        (span) => stashCode(span)
+      );
+  }
+
+  /**
+   * Rendered block HTML is stashed too, so outer passes ({{dim}}, other blocks)
+   * never touch it; it comes back as raw HTML right before marked parses.
+   */
+  function finishedBlock(html) {
+    return `\n\n${stashCode(html)}\n\n`;
+  }
+
+  function restoreCode(text) {
+    return String(text).replace(CODE_MARK, (_, i) => codeStash[Number(i)] ?? "");
+  }
+
+  /** Protected markdown → HTML ({{dim}} applied, code restored). */
+  function renderMarkdown(text, renderer) {
+    const marked = getMarked();
+    const md = restoreCode(applyInlineTags(text));
+    return marked.parse(md, renderer ? { gfm: true, breaks: false, renderer } : { gfm: true, breaks: false });
+  }
+
+  function renderInline(text) {
+    return getMarked().parseInline(restoreCode(applyInlineTags(text)), { gfm: true });
+  }
+
+  /** Protected text → original plain text (labels, captions, paths). */
+  function plainText(text) {
+    return restoreCode(text);
+  }
+
+  /**
+   * Mane MarkDown text → { meta, html }. meta holds the frontmatter fields; html is the
+   * document body. Alert sections, the TOC and media behavior are added by mount().
+   * Options: isColorDeclared(name) says whether --color-<name> exists (default: asks
+   * the page's CSS; without a DOM every name is accepted).
+   */
+  function render(raw, options = {}) {
+    const previous = isColorDeclared;
+    if (options.isColorDeclared) isColorDeclared = options.isColorDeclared;
+    try {
+      figureCounter = 0;
+      const { meta, body } = parseFrontmatter(String(raw));
+      return { meta, html: renderBody(body) };
+    } finally {
+      isColorDeclared = previous;
+    }
+  }
+
+  function getMarked() {
+    return root.marked;
+  }
+
+  /** Loads marked from the CDN unless the page already has it. */
+  function ensureMarked() {
+    if (getMarked()) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = MARKED_URL;
+      script.integrity = MARKED_SRI;
+      script.crossOrigin = "anonymous";
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("marked.js failed to load from " + MARKED_URL));
+      document.head.appendChild(script);
+    });
+  }
+
+  function renderBody(markdown) {
+    const marked = getMarked();
+    if (!marked) {
+      throw new Error("marked.js failed to load");
+    }
+
+    codeStash = [];
+    const renderer = new marked.Renderer();
+    const slugCounts = Object.create(null);
+
+    renderer.heading = function (token) {
+      let text = this.parser.parseInline(token.tokens);
+      const level = token.depth;
+
+      if (level === 1) {
+        return ""; // page H1 comes from frontmatter
+      }
+      if (level > 3) {
+        return `<h${level}>${text}</h${level}>`;
+      }
+
+      // ## {alert} Title
+      const isAlert = /^\s*\{alert\}\s*/i.test(text);
+      if (isAlert) {
+        text = text.replace(/^\s*\{alert\}\s*/i, "");
+      }
+
+      const slug = uniqueSlug(stripHtml(text), slugCounts);
+      const alertClass = isAlert ? ' class="is-alert"' : "";
+      return `<h${level} id="${slug}"${alertClass}>${text}</h${level}>`;
+    };
+
+    renderer.image = function (token) {
+      figureCounter += 1;
+      const href = token.href || "";
+      const title = token.title || "";
+      const text = token.text || "";
+      const caption = title || text || `Screenshot ${figureCounter}`;
+      return `
+        <figure class="shot">
+          ${mediaElement(href, text || caption, caption)}
+          <figcaption>${escapeHtml(caption)}</figcaption>
+        </figure>`;
+    };
+
+    // Input is already code-protected; the spoiler runs first and renders its inside with parseMd.
+    const transformBlocks = (md) =>
+      applyTrioBlocks(applySideBlocks(applyTreeBlocks(applySoundVideoBlocks(md))));
+    const parseMd = (md) => renderMarkdown(transformBlocks(md), renderer);
+
+    return parseMd(applySpoilerBlocks(protectCode(markdown), parseMd));
+  }
+
+  /**
+   * Sound video player (no autoplay; native controls; unmuted by default).
+   *
+   * :::video
+   * Track title | videos/theme.mp4
+   *
+   * Optional description under the player.
+   * :::
+   *
+   * Options on the opening line: :::video {loop} replays the video when it ends.
+   */
+  const VIDEO_OPTIONS = new Set(["loop"]);
+
+  function parseBlockOptions(text, known, block) {
+    const options = new Set();
+    for (const [, name] of String(text || "").matchAll(/\{([a-z][a-z0-9-]*)\}/gi)) {
+      const key = name.toLowerCase();
+      if (known.has(key)) options.add(key);
+      else console.warn(`Mane MarkDown: unknown option {${name}} on :::${block}`);
+    }
+    return options;
+  }
+
+  function applySoundVideoBlocks(markdown) {
+    return markdown.replace(/:::video(?:[ \t]+([^\r\n]*))?\r?\n([\s\S]*?)\r?\n:::/g, (whole, optionText, body) => {
+      const options = parseBlockOptions(optionText, VIDEO_OPTIONS, "video");
+      const lines = body.split(/\r?\n/);
+      let i = 0;
+      while (i < lines.length && !lines[i].trim()) i += 1;
+      const head = i < lines.length ? parseLabelPath(lines[i], isVideoPath) : null;
+      if (!head) return whole;
+
+      const label = head.label;
+      const rest = lines.slice(i + 1).join("\n").trim();
+      const labelHtml = label
+        ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
+        : "";
+      const bodyHtml = rest
+        ? `<div class="shot-video-sound-body">${compactHtml(renderMarkdown(rest))}</div>`
+        : "";
+
+      const caption = label || "Video";
+      const html = `<figure class="shot-video-sound"><video class="shot-video-sound-el" src="${escapeAttr(head.src)}" controls playsinline${options.has("loop") ? ' data-loop="1"' : ""} preload="metadata" title="${escapeAttr(caption)}"></video><figcaption>${labelHtml}${bodyHtml}</figcaption></figure>`;
+
+      return finishedBlock(html);
+    });
+  }
+
+  /**
+   * Collapsible spoiler (collapsed by default).
+   *
+   * :::spoiler Optional title
+   * Hidden content…
+   * :::
+   *
+   * Title may sit on the opening line or the first body line.
+   */
+  function applySpoilerBlocks(markdown, parseMd) {
+    return markdown.replace(
+      /:::spoiler(?:[ \t]+([^\r\n]+))?\r?\n([\s\S]*?)\r?\n:::/g,
+      (_, inlineTitle, body) => {
+        let title = (inlineTitle || "").trim();
+        let rest = body;
+
+        if (!title) {
+          const lines = body.split(/\r?\n/);
+          let start = 0;
+          while (start < lines.length && !lines[start].trim()) start += 1;
+
+          if (start < lines.length) {
+            const first = lines[start].trim();
+            const isContentStart =
+              /^(:::|[-*+]|\d+\.|!\[|<|)/.test(first) ||
+              isMediaPath(first.split("|")[0].trim());
+            if (!isContentStart) {
+              title = first;
+              rest = lines.slice(start + 1).join("\n").trim();
+            }
+          }
+        }
+
+        if (!title) title = "Details";
+
+        const titleHtml = renderInline(title);
+        const innerHtml = rest.trim() ? compactHtml(parseMd(rest.trim())) : "";
+
+        return finishedBlock(`<details class="spoiler"><summary class="spoiler-summary">${titleHtml}</summary><div class="spoiler-body">${innerHtml}</div></details>`);
+      }
+    );
+  }
+
+  function compactHtml(html) {
+    return String(html)
+      .replace(/>\s+</g, "><")
+      .replace(/\n+/g, "");
+  }
+
+  /**
+   * Vertical tree from nested markdown lists.
+   *
+   * :::tree
+   * - Root
+   *   - Child A {red}
+   *     - Leaf {#ffaaff}
+   *   - Child B
+   * :::
+   *
+   * Optional node color at the end of the item: {name} or {#hex}.
+   */
+  function applyTreeBlocks(markdown) {
+    return markdown.replace(/:::tree\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
+      const roots = parseMdListTree(body);
+      if (!roots.length) return whole;
+      // Compact HTML (no blank lines) so marked does not end the HTML block early
+      // and treat the rest as an indented code block.
+      return finishedBlock(`<div class="tree-view" role="tree">${renderTreeForest(roots)}</div>`);
+    });
+  }
+
+  function parseMdListTree(text) {
+    const root = { text: "", children: [], color: null };
+    const stack = [{ indent: -1, node: root }];
+
+    text.split(/\r?\n/).forEach((rawLine) => {
+      const match = rawLine.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+      if (!match) return;
+
+      const indent = match[1].replace(/\t/g, "  ").length;
+      const { text: label, color } = takeColor(match[3]);
+      const node = {
+        text: label,
+        color: color || inferColor(plainText(label)),
+        children: [],
+      };
+
+      while (stack.length > 1 && indent <= stack[stack.length - 1].indent) {
+        stack.pop();
+      }
+
+      stack[stack.length - 1].node.children.push(node);
+      stack.push({ indent, node });
+    });
+
+    return root.children;
+  }
+
+  function renderTreeForest(nodes) {
+    return `<ul class="tree-level">${nodes.map(renderTreeNode).join("")}</ul>`;
+  }
+
+  function renderTreeNode(node) {
+    const label = renderInline(node.text);
+    const kids = node.children.length ? renderTreeForest(node.children) : "";
+    return `<li class="tree-node" role="treeitem"><div class="tree-card${colorAttrs(node.color)}>${label}</div>${kids}</li>`;
+  }
+
+  /**
+   * Vertical screenshot + text panel.
+   *
+   * :::side
+   * Problem | images/hub.png
+   *
+   * Body text here. Supports **markdown**, lists, and {{dim}} text.
+   * :::
+   *
+   * Optional color at the end of the first line: Problem | images/hub.png {red}
+   */
+  function applySideBlocks(markdown) {
+    return markdown.replace(/:::side\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
+      const lines = body.split(/\r?\n/);
+      let start = 0;
+      while (start < lines.length && !lines[start].trim()) start += 1;
+      if (start >= lines.length) return whole;
+
+      const { text: headText, color: explicitColor } = takeColor(lines[start]);
+      const head = parseLabelPath(headText, isMediaPath);
+      if (!head) return whole;
+
+      const rest = lines.slice(start + 1).join("\n").trim();
+      const label = head.label;
+      const color = explicitColor || inferColor(label);
+
+      figureCounter += 1;
+      const caption = label || "Screenshot";
+      const labelHtml = label
+        ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
+        : "";
+      const textInner = rest ? renderMarkdown(rest) : "";
+
+      return finishedBlock(`<div class="shot-side${colorAttrs(color)}>
+  <figure class="shot-side-media">
+    ${mediaElement(head.src, caption, caption)}
+  </figure>
+  <div class="shot-side-text">
+    ${labelHtml}
+    <div class="shot-side-body">${textInner}</div>
+  </div>
+</div>`);
+    });
+  }
+
+  /**
+   * Comparison row, 1–4 items, one per line: Label | path | optional description
+   *
+   * :::trio
+   * Setup | images/a.png | Short description
+   * Problem | images/b.png | How it works now
+   * Solution | images/c.png | How it should work {#7cf29a}
+   * :::
+   *
+   * Optional color at the end of the line: {name} or {#hex}. Without one, labels
+   * starting with Setup / Problem / Solution (and synonyms) get gold / red / green.
+   */
+  function applyTrioBlocks(markdown) {
+    return markdown.replace(/:::trio\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
+      const items = [];
+
+      body.split(/\r?\n/).forEach((rawLine) => {
+        if (!rawLine.trim()) return;
+        const { text, color } = takeColor(rawLine);
+        const parts = text.split("|").map((s) => s.trim());
+        if (parts.length < 2 || !isMediaPath(plainText(parts[1]))) return;
+        const label = plainText(parts[0]);
+        items.push({
+          label,
+          color: color || inferColor(label),
+          src: plainText(parts[1]),
+          desc: plainText(parts.slice(2).join(" | ")),
+        });
+      });
+
+      if (!items.length) return whole;
+
+      const cols = Math.min(Math.max(items.length, 1), 4);
+      const figures = items
+        .map((item) => {
+          figureCounter += 1;
+          const caption = [item.label, item.desc].filter(Boolean).join(" — ");
+          const labelHtml = item.label
+            ? `<span class="shot-trio-label">${escapeHtml(item.label)}</span>`
+            : "";
+          const descHtml = item.desc
+            ? `<span class="shot-trio-desc">${escapeHtml(item.desc)}</span>`
+            : "";
+          return `
+            <figure class="shot-trio-item${colorAttrs(item.color)}>
+              ${mediaElement(item.src, caption || item.label || "Screenshot", caption)}
+              <figcaption>${labelHtml}${descHtml}</figcaption>
+            </figure>`;
+        })
+        .join("");
+
+      return finishedBlock(`<div class="shot-trio" data-cols="${cols}">${figures}</div>`);
+    });
+  }
+
+  /** "Label | path" → { label, src }, or null when the line has another shape. */
+  function parseLabelPath(line, acceptPath) {
+    const parts = line.split("|").map((s) => s.trim());
+    if (parts.length !== 2) return null;
+    const src = plainText(parts[1]);
+    if (!acceptPath(src)) return null;
+    return { label: plainText(parts[0]), src };
+  }
+
+  /* ——— Colors ———
+   * {name}  → var(--color-name), declared in the "Mane MarkDown palette" in mane-md.css.
+   * {#hex}  → used as is (#rgb, #rgba, #rrggbb, #rrggbbaa).
+   * The token goes at the end of the item line. Unknown names are ignored with a console warning.
+   */
+  const COLOR_TOKEN = /\s*\{(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z][a-z0-9-]*)\}\s*$/i;
+
+  function takeColor(line) {
+    const str = String(line);
+    const match = str.match(COLOR_TOKEN);
+    if (!match) return { text: str.trim(), color: null };
+    return { text: str.slice(0, match.index).trim(), color: resolveColor(match[1]) };
+  }
+
+  function resolveColor(token) {
+    if (token.startsWith("#")) return token;
+    const name = token.toLowerCase();
+    if (!isColorDeclared(name)) {
+      console.warn(`Mane MarkDown: unknown color {${token}}; declare --color-${name} in your CSS`);
+      return null;
+    }
+    return `var(--color-${name})`;
+  }
+
+  function defaultIsColorDeclared(name) {
+    if (!root.document || typeof getComputedStyle !== "function") return true;
+    return Boolean(
+      getComputedStyle(root.document.documentElement).getPropertyValue(`--color-${name}`).trim()
+    );
+  }
+
+  /** Default colors from label wording, used only when no {color} is given. */
+  function inferColor(label) {
+    const t = (label || "").toLowerCase();
+    let name = null;
+    if (/^(now|current|today|problem|bad)\b/.test(t) || /\bnow\b/.test(t)) name = "red";
+    else if (/^(should|goal|better|ideal|fixed|good|solution)\b/.test(t) || /should/.test(t)) name = "green";
+    else if (/^(setup|before|context|start)\b/.test(t)) name = "gold";
+    return name ? resolveColor(name) : null;
+  }
+
+  /** Closes an open class attribute and adds the color: `class="x${colorAttrs(c)}>` */
+  function colorAttrs(color) {
+    return color
+      ? ` has-color" style="--item-color: ${escapeAttr(color)}"`
+      : '"';
+  }
+
+  function isImagePath(path) {
+    return /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(path);
+  }
+
+  function isVideoPath(path) {
+    return /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(path);
+  }
+
+  function isMediaPath(path) {
+    return isImagePath(path) || isVideoPath(path);
+  }
+
+  /** Shared <img> / <video> for markdown, :::side, and :::trio. */
+  function mediaElement(src, alt, caption) {
+    const safeSrc = escapeAttr(src);
+    const safeAlt = escapeAttr(alt || "");
+    const safeCaption = escapeAttr(caption || alt || "");
+
+    if (isVideoPath(src)) {
+      return `<video class="shot-video" src="${safeSrc}" data-caption="${safeCaption}" muted loop playsinline preload="metadata" title="${safeAlt}"></video>`;
+    }
+
+    return `<img src="${safeSrc}" alt="${safeAlt}" loading="lazy" data-caption="${safeCaption}" />`;
+  }
+
+  /** {{dim text}} → <span class="dim">…</span>. Runs on code-protected text only. */
+  function applyInlineTags(markdown) {
+    return String(markdown).replace(/\{\{([^{}\n]+?)\}\}/g, '<span class="dim">$1</span>');
+  }
+
+  /**
+   * Wraps headings marked with {alert} (+ following content until next same-or-higher
+   * heading or HR) in the red alert block. Works on ## and ###.
+   *
+   * ## {alert} Disclaimer
+   * ### {alert} Risk note
+   */
+  function wrapAlertSections() {
+    const headings = [...els.content.querySelectorAll("h2.is-alert, h3.is-alert")];
+
+    headings.forEach((heading) => {
+      const wrap = document.createElement("section");
+      wrap.className = "alert-block";
+      wrap.setAttribute("aria-label", "Alert");
+      heading.parentNode.insertBefore(wrap, heading);
+      wrap.appendChild(heading);
+
+      let node = wrap.nextSibling;
+      while (node) {
+        if (node.nodeType === 1) {
+          const tag = node.tagName;
+          if (tag === "HR") break;
+          if (tag === "H2") break;
+          if (heading.tagName === "H3" && tag === "H3") break;
+          if (node.classList && node.classList.contains("alert-block")) break;
+        }
+        const current = node;
+        node = node.nextSibling;
+        wrap.appendChild(current);
+      }
+    });
+  }
+
+  function buildToc() {
+    const headings = els.content.querySelectorAll("h2, h3");
+    if (!headings.length) {
+      els.toc.innerHTML = "<p class=\"toc-hint\">No sections yet — add ## and ### headings in ${escapeHtml(CONTENT_URL)}.</p>";
+      return;
+    }
+
+    const list = document.createElement("ul");
+    list.className = "toc-list";
+
+    headings.forEach((heading) => {
+      const li = document.createElement("li");
+      li.className = heading.tagName === "H2" ? "toc-h2" : "toc-h3";
+      if (heading.classList.contains("is-alert")) {
+        li.classList.add("toc-alert");
+      }
+
+      const a = document.createElement("a");
+      a.href = `#${heading.id}`;
+      a.textContent = heading.textContent;
+      a.addEventListener("click", () => closeMobileToc());
+
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+
+    els.toc.innerHTML = "";
+    els.toc.appendChild(list);
+  }
+
+  function enhanceImages() {
+    els.content.querySelectorAll("img").forEach((img) => {
+      img.addEventListener("click", () => openLightbox(img));
+    });
+  }
+
+  /**
+   * Autoplay muted looping videos while on screen; click toggles pause/play.
+   * User pause sticks until they click play again (also resets when leaving view).
+   * Sound players (.shot-video-sound-el) are excluded — they use native controls.
+   */
+  function enhanceVideos() {
+    const videos = [...els.content.querySelectorAll("video.shot-video")];
+    const soundVideos = [
+      ...els.content.querySelectorAll("video.shot-video-sound-el"),
+    ];
+
+    soundVideos.forEach((video) => {
+      // {loop}: restart on "ended" instead of the native loop attribute, which
+      // leaves Safari with a broken (crossed-out) player.
+      if (video.dataset.loop === "1") {
+        video.addEventListener("ended", () => {
+          video.currentTime = 0;
+          const play = video.play();
+          if (play && play.catch) play.catch(() => {});
+        });
+      }
+      const applyRatio = () => {
+        if (!video.videoWidth || !video.videoHeight) return;
+        video.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+      };
+      if (video.readyState >= 1) applyRatio();
+      else video.addEventListener("loadedmetadata", applyRatio, { once: true });
+    });
+
+    if (!videos.length) return;
+
+    const tryPlay = (video) => {
+      if (video.dataset.userPaused === "1") return;
+      const play = video.play();
+      if (play && typeof play.catch === "function") play.catch(() => {});
+    };
+
+    videos.forEach((video) => {
+      video.controls = false;
+      video.setAttribute("playsinline", "");
+      video.muted = true;
+      video.loop = true;
+
+      const applyRatio = () => {
+        if (!video.videoWidth || !video.videoHeight) return;
+        video.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+      };
+      if (video.readyState >= 1) applyRatio();
+      else video.addEventListener("loadedmetadata", applyRatio, { once: true });
+
+      video.addEventListener("click", () => {
+        if (video.paused) {
+          video.dataset.userPaused = "0";
+          tryPlay(video);
+          video.classList.remove("is-paused");
+        } else {
+          video.pause();
+          video.dataset.userPaused = "1";
+          video.classList.add("is-paused");
+        }
+      });
+    });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const video = entry.target;
+          if (entry.isIntersecting) {
+            tryPlay(video);
+            if (video.dataset.userPaused !== "1") {
+              video.classList.remove("is-paused");
+            }
+          } else {
+            video.pause();
+            video.dataset.userPaused = "0";
+            video.classList.remove("is-paused");
+          }
+        });
+      },
+      { threshold: .35 }
+    );
+
+    videos.forEach((video) => observer.observe(video));
+  }
+
+  function observeActiveSection() {
+    const links = [...els.toc.querySelectorAll("a")];
+    if (!links.length) return;
+
+    const byId = Object.create(null);
+    links.forEach((a) => {
+      const id = a.getAttribute("href").slice(1);
+      byId[id] = a;
+    });
+
+    const headings = [...els.content.querySelectorAll("h2, h3")];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+
+        if (!visible.length) return;
+
+        const id = visible[0].target.id;
+        links.forEach((a) => a.classList.toggle("is-active", a === byId[id]));
+      },
+      {
+        rootMargin: "-15% 0px -65% 0px",
+        threshold: [0, .25, 1],
+      }
+    );
+
+    headings.forEach((h) => observer.observe(h));
+  }
+
+  function setupLightbox() {
+    const close = () => {
+      els.lightbox.hidden = true;
+      els.lightboxImg.removeAttribute("src");
+      document.body.style.overflow = "";
+    };
+
+    els.lightboxClose.addEventListener("click", (e) => {
+      e.stopPropagation();
+      close();
+    });
+    els.lightbox.addEventListener("click", close);
+    els.lightboxImg.addEventListener("click", (e) => e.stopPropagation());
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !els.lightbox.hidden) close();
+    });
+  }
+
+  function openLightbox(img) {
+    els.lightboxImg.src = img.currentSrc || img.src;
+    els.lightboxImg.alt = img.alt || "";
+    els.lightboxCaption.textContent =
+      img.dataset.caption || img.closest("figure")?.querySelector("figcaption")?.textContent || img.alt || "";
+    els.lightbox.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+
+  function setupMobileToc() {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "toc-toggle";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.innerHTML = "<span aria-hidden=\"true\">☰</span> Contents";
+    document.body.appendChild(toggle);
+
+    const overlay = document.createElement("div");
+    overlay.className = "toc-overlay";
+    document.body.appendChild(overlay);
+
+    const panel = document.querySelector(".toc-panel");
+
+    const open = () => {
+      panel.classList.add("is-open");
+      overlay.classList.add("is-visible");
+      toggle.setAttribute("aria-expanded", "true");
+    };
+    const close = () => {
+      panel.classList.remove("is-open");
+      overlay.classList.remove("is-visible");
+      toggle.setAttribute("aria-expanded", "false");
+    };
+
+    toggle.addEventListener("click", () => {
+      if (panel.classList.contains("is-open")) close();
+      else open();
+    });
+    overlay.addEventListener("click", close);
+
+    window.closeMobileToc = close;
+  }
+
+  function closeMobileToc() {
+    if (typeof window.closeMobileToc === "function") window.closeMobileToc();
+  }
+
+  function uniqueSlug(text, counts) {
+    let base = slugify(text) || "section";
+    counts[base] = (counts[base] || 0) + 1;
+    return counts[base] === 1 ? base : `${base}-${counts[base]}`;
+  }
+
+  function slugify(text) {
+    return text
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9\s-]/g, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-");
+  }
+
+  /** Text content of inline HTML (heading text for slugs); works without a DOM. */
+  function stripHtml(html) {
+    const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\xa0" };
+    return String(html)
+      .replace(/<[^>]*>/g, "")
+      .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, ent) => {
+        if (ent[0] !== "#") return named[ent.toLowerCase()] ?? whole;
+        const code = ent[1] === "x" || ent[1] === "X" ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
+        return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
+      });
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function escapeAttr(str) {
+    return escapeHtml(str).replace(/'/g, "&#39;");
+  }
+
+  /* Auto-mount unless the script tag says data-manual. */
+  if (SCRIPT && !SCRIPT.hasAttribute("data-manual")) {
+    const src = SCRIPT.getAttribute("data-src") || DEFAULT_SRC;
+    const start = () => mount({ src });
+    if (root.document.readyState === "loading") {
+      root.document.addEventListener("DOMContentLoaded", start, { once: true });
+    } else {
+      start();
+    }
+  }
+
+  return { version: VERSION, render, mount };
+});
