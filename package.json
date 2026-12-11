@@ -5,7 +5,7 @@
   "description": "Mane MarkDown: Markdown with comparison rows, side shots, trees, spoilers and alerts, rendered in the browser into a document page",
   "main": "mane-md.js",
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test \"tests/**/*.test.js\""
   },
   "author": "Ilia Petrov-Komotskii (Mane Function)",
   "license": "MIT",
