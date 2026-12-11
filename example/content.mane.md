@@ -4,7 +4,7 @@ kicker: Example
 lede: Every block of the format on one page. Open content.mane.md next to it to see the source.
 meta: Mane MarkDown · example page
 note: Sections from ## and ### headings show up here.
-footer: Rendered by [Mane MarkDown](https://github.com/ManeFunction/mane-md).
+footer: Rendered with [Mane MarkDown](https://github.com/ManeFunction/mane-md).
 ---
 
 ## {alert} Read this first
