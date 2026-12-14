@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Blocks can be nested, for example a `:::trio` inside a `:::spoiler`: each `:::` line closes the innermost block.
 
 ### Changed
+- The page code (layout, table of contents, lightbox, videos) moved to `mane-md-page.js`, which `mane-md.js` loads
+  from its own folder on `mount()`. Pages still need only the one `<script>` tag; a self-hosted copy needs the new
+  file next to `mane-md.js`.
 - `example/mane-style-ovrg.css` loads after `mane-md.css` and changes only the look; it is no longer a full copy.
 - Headings in Cyrillic and other non-Latin scripts keep their words in their ids instead of `section-N`.
 

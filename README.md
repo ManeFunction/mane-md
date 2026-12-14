@@ -37,8 +37,8 @@ Solution | images/staves-solution.png | Grow staves down from the head
 2) **Your own copy**
     - Download `mane-md-vX.Y.Z.zip` from the [GitHub Releases](https://github.com/ManeFunction/mane-md/releases) page,
       or clone the repository into your site.
-    - Put `mane-md.js`, `mane-md.css` and `live-preview.js` into one folder of your site and link the first two from
-      your page.
+    - Put `mane-md.js`, `mane-md-page.js`, `mane-md.css` and `live-preview.js` into one folder of your site and link
+      `mane-md.js` and `mane-md.css` from your page. mane-md.js loads the other two from its own folder.
     - Deploying the whole repository is safe on Apache hosting: its `.htaccess` blocks `.git`, the tests and the
       tools.
 
@@ -62,7 +62,7 @@ A minimal page:
 ```
 
 - `data-src` is the file to show, relative to the page. Without it, mane-md.js loads `content.mane.md`.
-- mane-md.js creates the page layout. For your own layout, copy `SHELL_HTML` from mane-md.js into the page and change
+- mane-md.js creates the page layout. For your own layout, copy `SHELL_HTML` from mane-md-page.js into the page and change
   it: mane-md.js keeps the layout of a page that already has an element with `id="content"`. Only `#content` is
   required; the table of contents, the title fields and the footer are filled in when their elements exist, and the
   lightbox is added when the page has none.

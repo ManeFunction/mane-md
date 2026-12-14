@@ -185,11 +185,13 @@ test("the example renders", () => {
   }
 });
 
-test("versions agree: package.json, mane-md.js, mane-md.css", () => {
+test("versions agree: package.json, mane-md.js, mane-md-page.js, mane-md.css", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.equal(ManeMD.version, pkg.version);
-  const css = fs.readFileSync(path.join(ROOT, "mane-md.css"), "utf8");
-  assert.ok(css.includes(`Mane MarkDown v${pkg.version} `), "mane-md.css header");
+  for (const file of ["mane-md.js", "mane-md-page.js", "mane-md.css"]) {
+    const text = fs.readFileSync(path.join(ROOT, file), "utf8");
+    assert.ok(text.includes(`Mane MarkDown v${pkg.version} `), `${file} header`);
+  }
 });
 
 test("the CDN marked matches the tested marked", () => {
