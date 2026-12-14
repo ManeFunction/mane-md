@@ -237,14 +237,9 @@
     document.title = title;
     setText(els.docTitle, title);
     setText(els.docHeading, title);
-    setText(els.docLede, meta.lede || "");
-    setText(els.docMeta, meta.meta || "");
-    if (els.docLede && !meta.lede) els.docLede.hidden = true;
-    if (els.docMeta && !meta.meta) els.docMeta.hidden = true;
-    if (els.docKicker) {
-      els.docKicker.textContent = meta.kicker || "";
-      els.docKicker.hidden = !meta.kicker;
-    }
+    setOptionalText(els.docLede, meta.lede);
+    setOptionalText(els.docMeta, meta.meta);
+    setOptionalText(els.docKicker, meta.kicker);
 
     setInlineField(els.docNote, meta.note);
     setInlineField(els.docFooterText, meta.footer);
@@ -253,6 +248,13 @@
 
   function setText(el, text) {
     if (el) el.textContent = text;
+  }
+
+  /** Shown only while the field has a value; live re-renders show it again. */
+  function setOptionalText(el, text) {
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
   }
 
   function setInlineField(el, value) {
