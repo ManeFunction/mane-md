@@ -223,7 +223,8 @@
       const idx = line.indexOf(":");
       if (idx === -1) return;
       const key = line.slice(0, idx).trim();
-      const value = line.slice(idx + 1).trim().replace(/^["']|["']$/g, "");
+      // Quotes come off only as a matching pair around the whole value.
+      const value = line.slice(idx + 1).trim().replace(/^(["'])(.*)\1$/, "$2");
       if (key) meta[key] = value;
     });
 

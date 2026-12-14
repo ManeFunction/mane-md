@@ -20,6 +20,11 @@ test("frontmatter goes to meta, not to the page", () => {
   assert.equal(html.trim(), "<p>Body</p>");
 });
 
+test("frontmatter keeps quotes that aren't a matching pair", () => {
+  const { meta } = render("---\na: He said \"hi\"\nb: 'single'\nc: \"mixed'\n---\n");
+  assert.deepEqual(meta, { a: 'He said "hi"', b: "single", c: "\"mixed'" });
+});
+
 test("# heading is dropped; ## and ### get unique ids", () => {
   const { html } = render("# Page\n## Intro\n### Intro\n## Café & tea");
   assert.ok(!html.includes("<h1"));
