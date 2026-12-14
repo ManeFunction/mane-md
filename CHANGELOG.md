@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `ManeMD.render()` also returns `outline`: the `##` and `###` headings in page order with their ids and source
+  lines. The table of contents and the live preview use it.
+- Blocks can be nested, for example a `:::trio` inside a `:::spoiler`: each `:::` line closes the innermost block.
+
+### Changed
+- `example/mane-style-ovrg.css` loads after `mane-md.css` and changes only the look; it is no longer a full copy.
+- Headings in Cyrillic and other non-Latin scripts keep their words in their ids instead of `section-N`.
+
+### Fixed
+- Spoiler and `:::video` bodies kept their line breaks: wrapped lines, adjacent bold and italic words and code
+  blocks were glued together.
+- `:::side` broke on a blank line in a code sample or an empty label.
+- Headings and images inside `:::side` and `:::video` get ids, figures and the lightbox like the rest of the page.
+- Two headings could get the same id, for example `## Section 2` followed by two `## Section`.
+- A page with its own layout but no lightbox rendered nothing; only `#content` is required now.
+- The live preview missed setext headings and counted headings in `~~~` fences, so it scrolled to the wrong section.
+- The empty table of contents showed `${escapeHtml(CONTENT_URL)}` instead of the file name.
+- The load error message didn't escape the file name.
+- Frontmatter values lost an unmatched trailing quote.
+- The live preview kept the lede and meta badge hidden after they were removed and added back.
+- Live re-renders and a second `mount()` piled up observers and page controls.
+- The caret-sync script refuses requests for another host, so a DNS-rebinding page can't read the caret.
+
 ## [1.0.0] - 2026-12-10
 First public release of Mane MarkDown, taken out of my design review page into its own repository.
 
