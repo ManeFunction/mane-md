@@ -18,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The tests check that mane-md.js and mane-md.css carry the package.json version.
       - name: Check the tag matches package.json
         run: python3 .github/scripts/check_version.py
 
@@ -26,17 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-
-      - name: Check the tag matches mane-md.js
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          JS_VERSION=$(node -p "require('./mane-md.js').version")
-          echo "tag=$TAG_VERSION mane-md.js=$JS_VERSION"
-          test "$TAG_VERSION" = "$JS_VERSION"
 
       - name: Pack the runtime files
         run: |
