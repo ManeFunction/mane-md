@@ -267,6 +267,10 @@
   const CODE_OPEN = "";
   const CODE_CLOSE = "";
   const CODE_MARK = /(\d+)/g;
+  const BLOCK_OPEN = "\ue002";
+  const BLOCK_CLOSE = "\ue003";
+  const BLOCK_MARK = /\ue002(\d+)\ue003/g;
+  const BLOCK_PARAGRAPH = /<p>\ue002(\d+)\ue003<\/p>\n?/g;
 
   function stashCode(code) {
     codeStash.push(code);
@@ -288,22 +292,32 @@
   }
 
   /**
-   * Rendered block HTML is stashed too, so outer passes ({{dim}}, other blocks)
-   * never touch it; it comes back as raw HTML right before marked parses.
+   * Rendered block HTML is stashed too, so outer passes ({{dim}}, other blocks) and
+   * marked never touch it: marked sees a one-line placeholder paragraph, which is
+   * swapped for the block HTML after parsing. Block HTML may hold blank lines
+   * (code in a spoiler) that would end a raw HTML block early inside marked.
    */
   function finishedBlock(html) {
-    return `\n\n${stashCode(html)}\n\n`;
+    codeStash.push(html);
+    return `\n\n${BLOCK_OPEN}${codeStash.length - 1}${BLOCK_CLOSE}\n\n`;
   }
 
   function restoreCode(text) {
     return String(text).replace(CODE_MARK, (_, i) => codeStash[Number(i)] ?? "");
   }
 
+  function restoreBlocks(html) {
+    return String(html)
+      .replace(BLOCK_PARAGRAPH, (_, i) => codeStash[Number(i)] ?? "")
+      .replace(BLOCK_MARK, (_, i) => codeStash[Number(i)] ?? "");
+  }
+
   /** Protected markdown → HTML ({{dim}} applied, code restored). */
   function renderMarkdown(text, renderer) {
     const marked = getMarked();
     const md = restoreCode(applyInlineTags(text));
-    return marked.parse(md, renderer ? { gfm: true, breaks: false, renderer } : { gfm: true, breaks: false });
+    const options = renderer ? { gfm: true, breaks: false, renderer } : { gfm: true, breaks: false };
+    return restoreBlocks(marked.parse(md, options));
   }
 
   function renderInline(text) {
@@ -442,7 +456,7 @@
         ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
         : "";
       const bodyHtml = rest
-        ? `<div class="shot-video-sound-body">${compactHtml(renderMarkdown(rest))}</div>`
+        ? `<div class="shot-video-sound-body">${renderMarkdown(rest).trim()}</div>`
         : "";
 
       const caption = label || "Video";
@@ -476,7 +490,7 @@
           if (start < lines.length) {
             const first = lines[start].trim();
             const isContentStart =
-              /^(:::|[-*+]|\d+\.|!\[|<|)/.test(first) ||
+              /^(:::|[-*+]|\d+\.|!\[|<|\ue000|\ue002)/.test(first) ||
               isMediaPath(first.split("|")[0].trim());
             if (!isContentStart) {
               title = first;
@@ -488,17 +502,11 @@
         if (!title) title = "Details";
 
         const titleHtml = renderInline(title);
-        const innerHtml = rest.trim() ? compactHtml(parseMd(rest.trim())) : "";
+        const innerHtml = rest.trim() ? parseMd(rest.trim()).trim() : "";
 
         return finishedBlock(`<details class="spoiler"><summary class="spoiler-summary">${titleHtml}</summary><div class="spoiler-body">${innerHtml}</div></details>`);
       }
     );
-  }
-
-  function compactHtml(html) {
-    return String(html)
-      .replace(/>\s+</g, "><")
-      .replace(/\n+/g, "");
   }
 
   /**
@@ -517,8 +525,6 @@
     return markdown.replace(/:::tree\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
       const roots = parseMdListTree(body);
       if (!roots.length) return whole;
-      // Compact HTML (no blank lines) so marked does not end the HTML block early
-      // and treat the rest as an indented code block.
       return finishedBlock(`<div class="tree-view" role="tree">${renderTreeForest(roots)}</div>`);
     });
   }

@@ -84,6 +84,24 @@ test(":::video {loop} makes a sound player that replays", () => {
   assert.ok(html.includes('<div class="shot-video-sound-body"><p>About it</p></div>'));
 });
 
+test("spoiler and video bodies keep line breaks and spaces", () => {
+  const spoiler = render(":::spoiler T\nfirst line\nsecond line\n\n**bold** *it*\n\n```\nline1\n\nline2\n```\n:::").html;
+  assert.ok(spoiler.includes("first line\nsecond line"));
+  assert.ok(spoiler.includes("<strong>bold</strong> <em>it</em>"));
+  assert.ok(spoiler.includes("<pre><code>line1\n\nline2\n</code></pre>"));
+  const video = render(":::video\nTheme | v/t.mp4\n\nwraps\nhere\n:::").html;
+  assert.ok(video.includes("<p>wraps\nhere</p>"));
+});
+
+test(":::side survives blank lines in code and an empty label", () => {
+  const code = render(":::side\nNow | a.png\n\n```\nx\n\ny\n```\n:::").html;
+  assert.ok(code.includes("<pre><code>x\n\ny\n</code></pre>"));
+  assert.ok(!code.includes("</code></pre></p>"));
+  const unlabeled = render(":::side\n | a.png\n\nbody text\n:::").html;
+  assert.ok(unlabeled.includes('<div class="shot-side-body"><p>body text</p>'));
+  assert.ok(!unlabeled.includes("&lt;div"));
+});
+
 test("labels and paths are escaped", () => {
   const { html } = render(':::trio\n<b>x</b> | a.png?"q | d\n:::');
   assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;"));
