@@ -28,6 +28,13 @@ test("# heading is dropped; ## and ### get unique ids", () => {
   assert.match(html, /<h2 id="cafe-tea">/);
 });
 
+test("heading ids never repeat and keep non-Latin words", () => {
+  const ids = (md) => [...render(md).html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids("## Section 2\n## Section\n## Section"), ["section-2", "section", "section-3"]);
+  assert.deepEqual(ids("## Section\n## Section\n## Section 2"), ["section", "section-2", "section-2-2"]);
+  assert.deepEqual(ids("## Привет мир\n## Йод\n## Йод"), ["привет-мир", "йод", "йод-2"]);
+});
+
 test("{alert} marks the heading", () => {
   const { html } = render("## {alert} Disclaimer\ntext");
   assert.match(html, /<h2 id="disclaimer" class="is-alert">Disclaimer<\/h2>/);

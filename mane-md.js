@@ -1005,18 +1005,23 @@
     if (typeof window.closeMobileToc === "function") window.closeMobileToc();
   }
 
+  /** counts holds every id handed out, so "Section" after "Section 2" can't reuse section-2. */
   function uniqueSlug(text, counts) {
-    let base = slugify(text) || "section";
-    counts[base] = (counts[base] || 0) + 1;
-    return counts[base] === 1 ? base : `${base}-${counts[base]}`;
+    const base = slugify(text) || "section";
+    let slug = base;
+    for (let n = 2; counts[slug]; n += 1) slug = `${base}-${n}`;
+    counts[slug] = true;
+    return slug;
   }
 
+  /** Lowercase words joined by "-": accents dropped from Latin letters, other scripts kept. */
   function slugify(text) {
     return text
       .toLowerCase()
       .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9\s-]/g, "")
+      .replace(/([a-z])[\u0300-\u036f]+/g, "$1")
+      .normalize("NFC")
+      .replace(/[^\p{L}\p{N}\s-]/gu, "")
       .trim()
       .replace(/\s+/g, "-")
       .replace(/-+/g, "-");
