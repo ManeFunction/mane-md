@@ -139,7 +139,7 @@ The preview can also follow the caret in Rider or another JetBrains IDE:
 - The `:::name` block syntax is the same idea as
   [markdown-it-container](https://github.com/markdown-it/markdown-it-container) and the containers of VitePress and
   MyST. Mane MarkDown has its own blocks and needs no build step.
-- Blocks can't be nested: the first `:::` line inside a block ends it.
+- Blocks can be nested: each `:::` line closes the innermost open block.
 - The default look is a plain terminal; example/mane-style-ovrg.css shows a full game-UI theme. Change either with
   [CSS properties](#configuration).
 

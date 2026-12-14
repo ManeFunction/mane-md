@@ -60,8 +60,9 @@ and a click pauses it.
 
 ## Blocks
 
-A block starts with a line `:::name` and ends with a line `:::`. Blocks can't be nested: the first `:::` line
-inside a block ends it.
+A block starts with a line `:::name` and ends with a line `:::`. Blocks can be nested, for example a `:::trio`
+inside a `:::spoiler`: each `:::` line closes the innermost open block. A block that is never closed, or whose
+first line doesn't fit, stays as plain text.
 
 ### `:::trio`: comparison row
 

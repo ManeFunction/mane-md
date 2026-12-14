@@ -129,6 +129,26 @@ test("render() can run inside another render() without sharing state", () => {
   assert.ok(html.includes("--item-color: var(--color-cyan)"));
 });
 
+test("blocks nest; each ::: closes the innermost block", () => {
+  const html = render(":::spoiler More\n:::trio\nSetup | a.png | one\n:::\n\n:::side\nNow | b.png\n\n:::tree\n- Root\n:::\n:::\n:::\nafter").html;
+  const spoiler = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
+  assert.ok(spoiler.includes('class="shot-trio"'));
+  assert.ok(spoiler.includes('class="shot-side'));
+  assert.ok(spoiler.slice(spoiler.indexOf("shot-side-body")).includes('class="tree-view"'));
+  assert.ok(!html.includes(":::"));
+  assert.match(html, /<\/details>\s*<p>after<\/p>/);
+});
+
+test("unclosed or malformed blocks stay literal text", () => {
+  assert.ok(render(":::trio\nSetup | a.png").html.includes(":::trio"));
+  assert.ok(render(":::side\nno media here\n:::").html.includes(":::side"));
+  assert.ok(render("text :::trio\nSetup | a.png\n:::").html.includes("text :::trio"));
+});
+
+test("an unknown {option} is ignored, not a reason to drop the block", () => {
+  assert.ok(render(":::tree {wide}\n- Root\n:::").html.includes('class="tree-view"'));
+});
+
 test("labels and paths are escaped", () => {
   const { html } = render(':::trio\n<b>x</b> | a.png?"q | d\n:::');
   assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;"));

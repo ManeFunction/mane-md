@@ -284,6 +284,20 @@
   const BLOCK_MARK = /\ue002(\d+)\ue003/g;
   const BLOCK_PARAGRAPH = /<p>\ue002(\d+)\ue003<\/p>\n?/g;
 
+  /** Known {options} on a block's opening line. */
+  const VIDEO_OPTIONS = new Set(["loop"]);
+  const NO_OPTIONS = new Set();
+
+  function parseBlockOptions(text, known, block) {
+    const options = new Set();
+    for (const [, name] of String(text || "").matchAll(/\{([a-z][a-z0-9-]*)\}/gi)) {
+      const key = name.toLowerCase();
+      if (known.has(key)) options.add(key);
+      else console.warn(`Mane MarkDown: unknown option {${name}} on :::${block}`);
+    }
+    return options;
+  }
+
   function createCompiler(options = {}) {
     const isColorDeclared = options.isColorDeclared || defaultIsColorDeclared;
     const codeStash = [];
@@ -347,13 +361,26 @@
     }
 
     function renderBody(markdown) {
+      return renderFragment(protectCode(markdown));
+    }
+
+    /** Protected markdown → HTML: blocks first, then marked with the page renderer. */
+    function renderFragment(md) {
+      return renderMarkdown(transformBlocks(md), pageRenderer());
+    }
+
+    let renderer = null;
+    const slugCounts = Object.create(null);
+
+    /** The marked renderer for the page and every block body (ids, figures, alerts). */
+    function pageRenderer() {
+      if (renderer) return renderer;
       const marked = getMarked();
       if (!marked) {
         throw new Error("marked.js failed to load");
       }
 
-      const renderer = new marked.Renderer();
-      const slugCounts = Object.create(null);
+      renderer = new marked.Renderer();
 
       renderer.heading = function (token) {
         let text = this.parser.parseInline(token.tokens);
@@ -390,14 +417,82 @@
           </figure>`;
       };
 
-      // Input is already code-protected; the spoiler runs first and renders its inside with parseMd.
-      // Block bodies use the same renderer, so their headings get ids and images become figures.
-      const renderMd = (md) => renderMarkdown(md, renderer);
-      const transformBlocks = (md) =>
-        applyTrioBlocks(applySideBlocks(applyTreeBlocks(applySoundVideoBlocks(md, renderMd)), renderMd));
-      const parseMd = (md) => renderMarkdown(transformBlocks(md), renderer);
+      return renderer;
+    }
 
-      return parseMd(applySpoilerBlocks(protectCode(markdown), parseMd));
+    /* ——— Blocks ———
+     * A block opens with a line ":::name [text]" and closes with a line ":::". Blocks
+     * nest: every ":::" closes the innermost open block. An unclosed block, or one
+     * whose body doesn't fit its shape, stays literal text. Each handler gets the text
+     * after the name and the body (still code-protected) and returns HTML, or null.
+     */
+    const BLOCKS = {
+      trio: trioBlock,
+      side: sideBlock,
+      tree: treeBlock,
+      spoiler: spoilerBlock,
+      video: videoBlock,
+    };
+
+    function transformBlocks(md) {
+      const lines = String(md).split(/\r?\n/);
+      const out = [];
+      let i = 0;
+      while (i < lines.length) {
+        const open = matchOpening(lines[i]);
+        const end = open ? findClosing(lines, i + 1) : -1;
+        const html = end >= 0 ? BLOCKS[open.name](open.text, lines.slice(i + 1, end).join("\n")) : null;
+        if (html == null) {
+          out.push(lines[i]);
+          i += 1;
+          continue;
+        }
+        out.push(finishedBlock(html));
+        i = end + 1;
+      }
+      return out.join("\n");
+    }
+
+    /** ":::name text" → { name, text } for a known block, else null. */
+    function matchOpening(line) {
+      const match = line.match(/^ {0,3}:::([a-z]+)(?:[ \t]+(.*?))?[ \t]*$/);
+      if (!match || !Object.hasOwn(BLOCKS, match[1])) return null;
+      return { name: match[1], text: match[2] || "" };
+    }
+
+    /** Index of the ":::" line that closes the block opened before `from`, or -1. */
+    function findClosing(lines, from) {
+      let depth = 1;
+      for (let i = from; i < lines.length; i += 1) {
+        if (/^ {0,3}:::[ \t]*$/.test(lines[i])) {
+          depth -= 1;
+          if (depth === 0) return i;
+        } else if (matchOpening(lines[i])) {
+          depth += 1;
+        }
+      }
+      return -1;
+    }
+
+    /** First non-blank body line and the trimmed rest. */
+    function splitHead(body) {
+      const lines = body.split("\n");
+      let i = 0;
+      while (i < lines.length && !lines[i].trim()) i += 1;
+      if (i >= lines.length) return null;
+      return { head: lines[i], rest: lines.slice(i + 1).join("\n").trim() };
+    }
+
+    function labelSpan(label) {
+      return label ? `<span class="shot-trio-label">${escapeHtml(label)}</span>` : "";
+    }
+
+    /** Text after the block name may only hold {options} from `known`. */
+    function blockOptions(text, known, block) {
+      const options = parseBlockOptions(text, known, block);
+      const rest = text.replace(/\{[a-z][a-z0-9-]*\}/gi, "").trim();
+      if (rest) console.warn(`Mane MarkDown: ignored "${plainText(rest)}" after :::${block}`);
+      return options;
     }
 
     /**
@@ -411,41 +506,18 @@
      *
      * Options on the opening line: :::video {loop} replays the video when it ends.
      */
-    const VIDEO_OPTIONS = new Set(["loop"]);
+    function videoBlock(text, body) {
+      const options = blockOptions(text, VIDEO_OPTIONS, "video");
+      const parts = splitHead(body);
+      const head = parts && parseLabelPath(parts.head, isVideoPath);
+      if (!head) return null;
 
-    function parseBlockOptions(text, known, block) {
-      const options = new Set();
-      for (const [, name] of String(text || "").matchAll(/\{([a-z][a-z0-9-]*)\}/gi)) {
-        const key = name.toLowerCase();
-        if (known.has(key)) options.add(key);
-        else console.warn(`Mane MarkDown: unknown option {${name}} on :::${block}`);
-      }
-      return options;
-    }
-
-    function applySoundVideoBlocks(markdown, renderMd) {
-      return markdown.replace(/:::video(?:[ \t]+([^\r\n]*))?\r?\n([\s\S]*?)\r?\n:::/g, (whole, optionText, body) => {
-        const options = parseBlockOptions(optionText, VIDEO_OPTIONS, "video");
-        const lines = body.split(/\r?\n/);
-        let i = 0;
-        while (i < lines.length && !lines[i].trim()) i += 1;
-        const head = i < lines.length ? parseLabelPath(lines[i], isVideoPath) : null;
-        if (!head) return whole;
-
-        const label = head.label;
-        const rest = lines.slice(i + 1).join("\n").trim();
-        const labelHtml = label
-          ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
-          : "";
-        const bodyHtml = rest
-          ? `<div class="shot-video-sound-body">${renderMd(rest).trim()}</div>`
-          : "";
-
-        const caption = label || "Video";
-        const html = `<figure class="shot-video-sound"><video class="shot-video-sound-el" src="${escapeAttr(head.src)}" controls playsinline${options.has("loop") ? ' data-loop="1"' : ""} preload="metadata" title="${escapeAttr(caption)}"></video><figcaption>${labelHtml}${bodyHtml}</figcaption></figure>`;
-
-        return finishedBlock(html);
-      });
+      const caption = head.label || "Video";
+      const bodyHtml = parts.rest
+        ? `<div class="shot-video-sound-body">${renderFragment(parts.rest).trim()}</div>`
+        : "";
+      const loop = options.has("loop") ? ' data-loop="1"' : "";
+      return `<figure class="shot-video-sound"><video class="shot-video-sound-el" src="${escapeAttr(head.src)}" controls playsinline${loop} preload="metadata" title="${escapeAttr(caption)}"></video><figcaption>${labelSpan(head.label)}${bodyHtml}</figcaption></figure>`;
     }
 
     /**
@@ -457,38 +529,27 @@
      *
      * Title may sit on the opening line or the first body line.
      */
-    function applySpoilerBlocks(markdown, parseMd) {
-      return markdown.replace(
-        /:::spoiler(?:[ \t]+([^\r\n]+))?\r?\n([\s\S]*?)\r?\n:::/g,
-        (_, inlineTitle, body) => {
-          let title = (inlineTitle || "").trim();
-          let rest = body;
+    function spoilerBlock(text, body) {
+      let title = text.trim();
+      let rest = body.trim();
 
-          if (!title) {
-            const lines = body.split(/\r?\n/);
-            let start = 0;
-            while (start < lines.length && !lines[start].trim()) start += 1;
-
-            if (start < lines.length) {
-              const first = lines[start].trim();
-              const isContentStart =
-                /^(:::|[-*+]|\d+\.|!\[|<|\ue000|\ue002)/.test(first) ||
-                isMediaPath(first.split("|")[0].trim());
-              if (!isContentStart) {
-                title = first;
-                rest = lines.slice(start + 1).join("\n").trim();
-              }
-            }
+      if (!title) {
+        const parts = splitHead(body);
+        if (parts) {
+          const first = parts.head.trim();
+          const isContentStart =
+            /^(:::|[-*+]|\d+\.|!\[|<|)/.test(first) ||
+            isMediaPath(first.split("|")[0].trim());
+          if (!isContentStart) {
+            title = first;
+            rest = parts.rest;
           }
-
-          if (!title) title = "Details";
-
-          const titleHtml = renderInline(title);
-          const innerHtml = rest.trim() ? parseMd(rest.trim()).trim() : "";
-
-          return finishedBlock(`<details class="spoiler"><summary class="spoiler-summary">${titleHtml}</summary><div class="spoiler-body">${innerHtml}</div></details>`);
         }
-      );
+      }
+
+      const titleHtml = renderInline(title || "Details");
+      const innerHtml = rest ? renderFragment(rest).trim() : "";
+      return `<details class="spoiler"><summary class="spoiler-summary">${titleHtml}</summary><div class="spoiler-body">${innerHtml}</div></details>`;
     }
 
     /**
@@ -503,19 +564,18 @@
      *
      * Optional node color at the end of the item: {name} or {#hex}.
      */
-    function applyTreeBlocks(markdown) {
-      return markdown.replace(/:::tree\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
-        const roots = parseMdListTree(body);
-        if (!roots.length) return whole;
-        return finishedBlock(`<div class="tree-view" role="tree">${renderTreeForest(roots)}</div>`);
-      });
+    function treeBlock(text, body) {
+      blockOptions(text, NO_OPTIONS, "tree");
+      const roots = parseMdListTree(body);
+      if (!roots.length) return null;
+      return `<div class="tree-view" role="tree">${renderTreeForest(roots)}</div>`;
     }
 
     function parseMdListTree(text) {
       const root = { text: "", children: [], color: null };
       const stack = [{ indent: -1, node: root }];
 
-      text.split(/\r?\n/).forEach((rawLine) => {
+      text.split("\n").forEach((rawLine) => {
         const match = rawLine.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
         if (!match) return;
 
@@ -559,38 +619,21 @@
      *
      * Optional color at the end of the first line: Problem | images/hub.png {red}
      */
-    function applySideBlocks(markdown, renderMd) {
-      return markdown.replace(/:::side\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
-        const lines = body.split(/\r?\n/);
-        let start = 0;
-        while (start < lines.length && !lines[start].trim()) start += 1;
-        if (start >= lines.length) return whole;
+    function sideBlock(text, body) {
+      blockOptions(text, NO_OPTIONS, "side");
+      const parts = splitHead(body);
+      if (!parts) return null;
 
-        const { text: headText, color: explicitColor } = takeColor(lines[start]);
-        const head = parseLabelPath(headText, isMediaPath);
-        if (!head) return whole;
+      const { text: headText, color: explicitColor } = takeColor(parts.head);
+      const head = parseLabelPath(headText, isMediaPath);
+      if (!head) return null;
 
-        const rest = lines.slice(start + 1).join("\n").trim();
-        const label = head.label;
-        const color = explicitColor || inferColor(label);
+      const color = explicitColor || inferColor(head.label);
+      figureCounter += 1;
+      const caption = head.label || "Screenshot";
+      const textInner = parts.rest ? renderFragment(parts.rest) : "";
 
-        figureCounter += 1;
-        const caption = label || "Screenshot";
-        const labelHtml = label
-          ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
-          : "";
-        const textInner = rest ? renderMd(rest) : "";
-
-        return finishedBlock(`<div class="shot-side${colorAttrs(color)}>
-    <figure class="shot-side-media">
-      ${mediaElement(head.src, caption, caption)}
-    </figure>
-    <div class="shot-side-text">
-      ${labelHtml}
-      <div class="shot-side-body">${textInner}</div>
-    </div>
-  </div>`);
-      });
+      return `<div class="shot-side${colorAttrs(color)}><figure class="shot-side-media">${mediaElement(head.src, caption, caption)}</figure><div class="shot-side-text">${labelSpan(head.label)}<div class="shot-side-body">${textInner}</div></div></div>`;
     }
 
     /**
@@ -605,47 +648,39 @@
      * Optional color at the end of the line: {name} or {#hex}. Without one, labels
      * starting with Setup / Problem / Solution (and synonyms) get gold / red / green.
      */
-    function applyTrioBlocks(markdown) {
-      return markdown.replace(/:::trio\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
-        const items = [];
+    function trioBlock(text, body) {
+      blockOptions(text, NO_OPTIONS, "trio");
+      const items = [];
 
-        body.split(/\r?\n/).forEach((rawLine) => {
-          if (!rawLine.trim()) return;
-          const { text, color } = takeColor(rawLine);
-          const parts = text.split("|").map((s) => s.trim());
-          if (parts.length < 2 || !isMediaPath(plainText(parts[1]))) return;
-          const label = plainText(parts[0]);
-          items.push({
-            label,
-            color: color || inferColor(label),
-            src: plainText(parts[1]),
-            desc: plainText(parts.slice(2).join(" | ")),
-          });
+      body.split("\n").forEach((rawLine) => {
+        if (!rawLine.trim()) return;
+        const { text: line, color } = takeColor(rawLine);
+        const parts = line.split("|").map((s) => s.trim());
+        if (parts.length < 2 || !isMediaPath(plainText(parts[1]))) return;
+        const label = plainText(parts[0]);
+        items.push({
+          label,
+          color: color || inferColor(label),
+          src: plainText(parts[1]),
+          desc: plainText(parts.slice(2).join(" | ")),
         });
-
-        if (!items.length) return whole;
-
-        const cols = Math.min(Math.max(items.length, 1), 4);
-        const figures = items
-          .map((item) => {
-            figureCounter += 1;
-            const caption = [item.label, item.desc].filter(Boolean).join(" — ");
-            const labelHtml = item.label
-              ? `<span class="shot-trio-label">${escapeHtml(item.label)}</span>`
-              : "";
-            const descHtml = item.desc
-              ? `<span class="shot-trio-desc">${escapeHtml(item.desc)}</span>`
-              : "";
-            return `
-              <figure class="shot-trio-item${colorAttrs(item.color)}>
-                ${mediaElement(item.src, caption || item.label || "Screenshot", caption)}
-                <figcaption>${labelHtml}${descHtml}</figcaption>
-              </figure>`;
-          })
-          .join("");
-
-        return finishedBlock(`<div class="shot-trio" data-cols="${cols}">${figures}</div>`);
       });
+
+      if (!items.length) return null;
+
+      const cols = Math.min(items.length, 4);
+      const figures = items
+        .map((item) => {
+          figureCounter += 1;
+          const caption = [item.label, item.desc].filter(Boolean).join(" — ");
+          const descHtml = item.desc
+            ? `<span class="shot-trio-desc">${escapeHtml(item.desc)}</span>`
+            : "";
+          return `<figure class="shot-trio-item${colorAttrs(item.color)}>${mediaElement(item.src, caption || item.label || "Screenshot", caption)}<figcaption>${labelSpan(item.label)}${descHtml}</figcaption></figure>`;
+        })
+        .join("");
+
+      return `<div class="shot-trio" data-cols="${cols}">${figures}</div>`;
     }
 
     /** "Label | path" → { label, src }, or null when the line has another shape. */
