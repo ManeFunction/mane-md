@@ -4,16 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mane MarkDown example</title>
-    <!-- One stylesheet is enough on your own page. This one loads two for the switcher:
-         the default mane-md.css and mane-style-ovrg.css, an example of a custom theme. -->
-    <link rel="stylesheet" href="../mane-md.css" data-theme="terminal" />
+    <!-- mane-md.css is the default look. mane-style-ovrg.css, an example of a custom theme, goes
+         on top of it; the switcher turns it on and off. -->
+    <link rel="stylesheet" href="../mane-md.css" />
     <link rel="stylesheet" href="mane-style-ovrg.css" data-theme="ovrg" disabled />
     <script>
       // Picks the theme from ?theme=..., then from the last choice, before the page renders.
       (function () {
         var KEY = "mane-md-example-theme";
         var links = document.querySelectorAll("link[data-theme]");
-        var names = Array.prototype.map.call(links, function (l) { return l.dataset.theme; });
+        var names = ["terminal"].concat(Array.prototype.map.call(links, function (l) { return l.dataset.theme; }));
         var current;
         function apply(name) {
           if (names.indexOf(name) < 0) name = names[0];

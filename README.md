@@ -105,9 +105,9 @@ Add `data-manual` to the script tag to stop it from rendering on load, then call
 ## Configuration
 
 `mane-md.css` gives a plain terminal look: monospace text, flat panels and TUI-style borders, with no web fonts.
-For a different look, either override its properties or replace the whole file with your own theme.
-[example/mane-style-ovrg.css](example/mane-style-ovrg.css) is such a theme, a dark game UI with pixel fonts; the
-switcher at the top of the [example page](example/index.html) shows both.
+For a different look, load your own theme after it: mane-md.css keeps the layout, the blocks and the breakpoints,
+and the theme changes only the look. [example/mane-style-ovrg.css](example/mane-style-ovrg.css) is such a theme, a
+dark game UI with pixel fonts; the switcher at the top of the [example page](example/index.html) shows both.
 
 Every color, font and size in mane-md.css is a CSS custom property in `:root`. To change the look, load your own
 stylesheet after mane-md.css and override the ones you need:
@@ -141,8 +141,8 @@ The preview can also follow the caret in Rider or another JetBrains IDE:
   [markdown-it-container](https://github.com/markdown-it/markdown-it-container) and the containers of VitePress and
   MyST. Mane MarkDown has its own blocks and needs no build step.
 - Blocks can be nested: each `:::` line closes the innermost open block.
-- The default look is a plain terminal; example/mane-style-ovrg.css shows a full game-UI theme. Change either with
-  [CSS properties](#configuration).
+- The default look is a plain terminal; example/mane-style-ovrg.css shows a game-UI theme on top of it. Change
+  either with [CSS properties](#configuration).
 
 ## Author
 
