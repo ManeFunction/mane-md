@@ -106,8 +106,9 @@
     setTimeout(tick, POLL_MS);
   }
 
+  /** Rendered ## / ### headings, in the order of the renderer's outline. */
   function previewHeadings() {
-    return [...els.content.querySelectorAll("h2, h3")];
+    return host.outline().map((entry) => document.getElementById(entry.id)).filter(Boolean);
   }
 
   /** Scroll position as "N px below heading #i", so layout shifts above don't move it. */
@@ -128,16 +129,9 @@
     window.scrollTo(0, base + anchor.offset);
   }
 
-  /** 0-based source line of every ##/### heading (same order as the rendered h2/h3). */
-  function headingLines(raw) {
-    const lines = raw.split(/\r?\n/);
-    const out = [];
-    let inFence = false;
-    lines.forEach((l, i) => {
-      if (/^\s*\`\`\`/.test(l)) inFence = !inFence;
-      else if (!inFence && /^#{2,3}\s+\S/.test(l)) out.push(i);
-    });
-    return out;
+  /** 0-based source line of every ##/### heading of the rendered page, from the renderer. */
+  function headingLines() {
+    return host.outline().map((entry) => entry.line);
   }
 
   /** Index of the heading that owns a source line (-1 = before any heading). */
@@ -154,7 +148,7 @@
     let line = 0;
     while (line < a.length && line < b.length && a[line] === b[line]) line += 1;
     if (line >= b.length) line = b.length - 1; // deletion at the end
-    return headingIndexForLine(headingLines(nextRaw), line);
+    return headingIndexForLine(headingLines(), line);
   }
 
   /**
@@ -163,7 +157,7 @@
    * and the next one.
    */
   function scrollToSourceLine(line) {
-    const hl = headingLines(currentRaw);
+    const hl = headingLines();
     const hs = previewHeadings();
     const total = currentRaw.split(/\r?\n/).length;
     const i = headingIndexForLine(hl, line);

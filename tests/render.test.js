@@ -35,6 +35,22 @@ test("heading ids never repeat and keep non-Latin words", () => {
   assert.deepEqual(ids("## Привет мир\n## Йод\n## Йод"), ["привет-мир", "йод", "йод-2"]);
 });
 
+test("outline lists the page headings with their source lines", () => {
+  const md = "---\ntitle: x\n---\n## Intro\n\nSetext\n------\n\n~~~\n## not a heading\n~~~\n:::side\nA | a.png\n\n### Inside\n:::\n## {alert} Warn";
+  const { outline } = render(md);
+  assert.deepEqual(outline, [
+    { level: 2, id: "intro", text: "Intro", alert: false, line: 3 },
+    { level: 2, id: "setext", text: "Setext", alert: false, line: 5 },
+    { level: 3, id: "inside", text: "Inside", alert: false, line: 14 },
+    { level: 2, id: "warn", text: "Warn", alert: true, line: 16 },
+  ]);
+});
+
+test("heading ids follow page order, also around blocks", () => {
+  const ids = [...render("## Intro\n:::spoiler S\n## Intro\n:::").html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ["intro", "intro-2"]);
+});
+
 test("{alert} marks the heading", () => {
   const { html } = render("## {alert} Disclaimer\ntext");
   assert.match(html, /<h2 id="disclaimer" class="is-alert">Disclaimer<\/h2>/);

@@ -9,7 +9,7 @@
  * Browser: <script src="mane-md.js" data-src="content.mane.md"></script> renders the
  * page on load (data-src defaults to content.mane.md; data-manual turns that off, then
  * call ManeMD.mount({ src })). The page shell is created when the page has no #content.
- * Node: require("./mane-md.js").render(markdown) returns { meta, html } (needs marked).
+ * Node: require("./mane-md.js").render(markdown) returns { meta, html, outline } (needs marked).
  */
 
 (function (root, factory) {
@@ -167,15 +167,23 @@
     });
   }
 
+  let outline = [];
+
   function renderAll(raw) {
-    const { meta, html } = render(raw);
-    applyMeta(meta);
-    els.content.innerHTML = html;
+    const result = render(raw);
+    outline = result.outline;
+    applyMeta(result.meta);
+    els.content.innerHTML = result.html;
     wrapAlertSections();
     buildToc();
     enhanceImages();
     enhanceVideos();
     observeActiveSection();
+  }
+
+  /** Rendered ## / ### elements, in the order of the outline. */
+  function outlineHeadings() {
+    return outline.map((entry) => document.getElementById(entry.id)).filter(Boolean);
   }
 
   /** Dev-only live preview lives in live-preview.js; only fetched on local hosts. */
@@ -191,6 +199,7 @@
       contentUrl: CONTENT_URL,
       fetchMarkdown,
       render: renderAll,
+      outline: () => outline,
       content: els.content,
       raw,
     };
@@ -207,7 +216,7 @@
 
   function parseFrontmatter(raw) {
     const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
-    if (!match) return { meta: {}, body: raw };
+    if (!match) return { meta: {}, body: raw, bodyLine: 0 };
 
     const meta = {};
     match[1].split(/\r?\n/).forEach((line) => {
@@ -218,7 +227,8 @@
       if (key) meta[key] = value;
     });
 
-    return { meta, body: match[2] };
+    const bodyLine = raw.slice(0, raw.length - match[2].length).split("\n").length - 1;
+    return { meta, body: match[2], bodyLine };
   }
 
   function applyMeta(meta) {
@@ -260,14 +270,63 @@
    * the color check live in its closure, so renders never share or leak state.
    */
   /**
-   * Mane MarkDown text → { meta, html }. meta holds the frontmatter fields; html is the
-   * document body. Alert sections, the TOC and media behavior are added by mount().
+   * Mane MarkDown text → { meta, html, outline }. meta holds the frontmatter fields; html
+   * is the document body; outline lists its ## and ### headings in page order as
+   * { level, id, text, alert, line } (line: 0-based line in raw). Alert sections, the
+   * TOC and media behavior are added by mount().
    * Options: isColorDeclared(name) says whether --color-<name> exists (default: asks
    * the page's CSS; without a DOM every name is accepted).
    */
   function render(raw, options = {}) {
-    const { meta, body } = parseFrontmatter(String(raw));
-    return { meta, html: createCompiler(options).renderBody(body) };
+    const { meta, body, bodyLine } = parseFrontmatter(String(raw));
+    const { html, outline } = createCompiler(options).renderBody(body);
+    attachSourceLines(outline, body, bodyLine);
+    return { meta, html, outline };
+  }
+
+  /**
+   * Gives each outline entry the source line of its heading. marked finds the headings
+   * in the source (ATX and setext, skipping code); they are matched to the rendered
+   * ones in order by level and slug, so a heading the page doesn't show is skipped.
+   */
+  function attachSourceLines(outline, body, bodyLine) {
+    const found = sourceHeadings(String(body).replace(/\r\n?/g, "\n"));
+    let from = 0;
+    let line = bodyLine;
+    outline.forEach((entry) => {
+      const base = slugify(entry.text);
+      let k = found.findIndex((h, i) => i >= from && h.level === entry.level && h.slug === base);
+      if (k < 0) k = found.findIndex((h, i) => i >= from && h.level === entry.level);
+      if (k >= 0) {
+        line = bodyLine + found[k].line;
+        from = k + 1;
+      }
+      entry.line = line;
+    });
+  }
+
+  /** ## and ### headings of markdown as { level, slug, line }, in source order. */
+  function sourceHeadings(md) {
+    const marked = getMarked();
+    const out = [];
+    const walk = (tokens, source, offset) => {
+      let cursor = 0;
+      tokens.forEach((token) => {
+        const at = token.raw ? source.indexOf(token.raw, cursor) : -1;
+        const start = at >= 0 ? at : cursor;
+        if (at >= 0) cursor = at + token.raw.length;
+        const line = offset + source.slice(0, start).split("\n").length - 1;
+        if (token.type === "heading" && (token.depth === 2 || token.depth === 3)) {
+          const text = stripHtml(marked.parseInline(token.text.replace(/^\s*\{alert\}\s*/i, "")));
+          out.push({ level: token.depth, slug: slugify(text), line });
+        }
+        const inner = token.raw || "";
+        if (token.tokens && token.type !== "heading") walk(token.tokens, inner, line);
+        if (token.items) walk(token.items, inner, line);
+      });
+    };
+    walk(marked.lexer(md, { gfm: true }), md, 0);
+    return out;
   }
 
   /* ——— Code protection ———
@@ -282,6 +341,9 @@
   const BLOCK_OPEN = "\ue002";
   const BLOCK_CLOSE = "\ue003";
   const BLOCK_MARK = /\ue002(\d+)\ue003/g;
+  const HEADING_OPEN = "\ue004";
+  const HEADING_CLOSE = "\ue005";
+  const HEADING_ID = /\ue004(\d+)\ue005/g;
   const BLOCK_PARAGRAPH = /<p>\ue002(\d+)\ue003<\/p>\n?/g;
 
   /** Known {options} on a block's opening line. */
@@ -360,8 +422,17 @@
       return restoreCode(text);
     }
 
+    /** → { html, outline }. Heading ids are given in page order, after every block is in place. */
     function renderBody(markdown) {
-      return renderFragment(protectCode(markdown));
+      const outline = [];
+      const html = renderFragment(protectCode(markdown)).replace(HEADING_ID, (_, i) => {
+        const heading = headings[Number(i)];
+        const text = stripHtml(heading.html);
+        const id = uniqueSlug(text, slugCounts);
+        outline.push({ level: heading.level, id, text, alert: heading.alert });
+        return id;
+      });
+      return { html, outline };
     }
 
     /** Protected markdown → HTML: blocks first, then marked with the page renderer. */
@@ -371,6 +442,7 @@
 
     let renderer = null;
     const slugCounts = Object.create(null);
+    const headings = [];
 
     /** The marked renderer for the page and every block body (ids, figures, alerts). */
     function pageRenderer() {
@@ -399,9 +471,10 @@
           text = text.replace(/^\s*\{alert\}\s*/i, "");
         }
 
-        const slug = uniqueSlug(stripHtml(text), slugCounts);
+        // Block bodies render before the text around them, so the id is filled in later.
+        const index = headings.push({ level, html: text, alert: isAlert }) - 1;
         const alertClass = isAlert ? ' class="is-alert"' : "";
-        return `<h${level} id="${slug}"${alertClass}>${text}</h${level}>`;
+        return `<h${level} id="${HEADING_OPEN}${index}${HEADING_CLOSE}"${alertClass}>${text}</h${level}>`;
       };
 
       renderer.image = function (token) {
@@ -830,8 +903,7 @@
 
   function buildToc() {
     if (!els.toc) return;
-    const headings = els.content.querySelectorAll("h2, h3");
-    if (!headings.length) {
+    if (!outline.length) {
       els.toc.innerHTML = "<p class=\"toc-hint\">No sections yet — add ## and ### headings in ${escapeHtml(CONTENT_URL)}.</p>";
       return;
     }
@@ -839,16 +911,16 @@
     const list = document.createElement("ul");
     list.className = "toc-list";
 
-    headings.forEach((heading) => {
+    outline.forEach((entry) => {
       const li = document.createElement("li");
-      li.className = heading.tagName === "H2" ? "toc-h2" : "toc-h3";
-      if (heading.classList.contains("is-alert")) {
+      li.className = entry.level === 2 ? "toc-h2" : "toc-h3";
+      if (entry.alert) {
         li.classList.add("toc-alert");
       }
 
       const a = document.createElement("a");
-      a.href = `#${heading.id}`;
-      a.textContent = heading.textContent;
+      a.href = `#${entry.id}`;
+      a.textContent = entry.text;
       a.addEventListener("click", () => closeMobileToc());
 
       li.appendChild(a);
@@ -961,7 +1033,7 @@
       byId[id] = a;
     });
 
-    const headings = [...els.content.querySelectorAll("h2, h3")];
+    const headings = outlineHeadings();
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries

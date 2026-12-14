@@ -90,7 +90,8 @@ This is a problem, it happened always... {{Actually, not really.}}.
 
 ### In scripts
 
-`ManeMD.render(text)` returns `{ meta, html }` without touching the page. It works in Node too, with
+`ManeMD.render(text)` returns `{ meta, html, outline }` without touching the page. `outline` lists the `##` and
+`###` headings in page order as `{ level, id, text, alert, line }`, where `line` is the 0-based source line. It works in Node too, with
 [marked](https://www.npmjs.com/package/marked) on `globalThis.marked`:
 
 ```js
