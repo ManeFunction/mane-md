@@ -117,6 +117,18 @@ test("headings and images inside :::side and :::video bodies are rendered like t
   assert.match(video, /<h3 id="notes">Notes<\/h3>/);
 });
 
+test("render() can run inside another render() without sharing state", () => {
+  const md = "`a` and `b`\n\n:::trio\nX | a.png | d {cyan}\n:::";
+  const nested = (name) => {
+    ManeMD.render("`zzz` ![q](q.png)\n\n```\nnested\n```");
+    return declared.has(name);
+  };
+  const { html } = ManeMD.render(md, { isColorDeclared: nested });
+  assert.ok(html.includes("<code>a</code> and <code>b</code>"));
+  assert.ok(!html.includes("zzz") && !html.includes("nested"));
+  assert.ok(html.includes("--item-color: var(--color-cyan)"));
+});
+
 test("labels and paths are escaped", () => {
   const { html } = render(':::trio\n<b>x</b> | a.png?"q | d\n:::');
   assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;"));

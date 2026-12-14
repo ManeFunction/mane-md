@@ -72,9 +72,6 @@
 
   let CONTENT_URL = DEFAULT_SRC;
   let els = null;
-  let isColorDeclared = defaultIsColorDeclared;
-
-  let figureCounter = 0;
 
   const COPY_ICON = '<svg class="copy-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
   const CHECK_ICON = '<svg class="copy-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -255,12 +252,22 @@
       return;
     }
     el.hidden = false;
-    const marked = getMarked();
-    if (marked && typeof marked.parseInline === "function") {
-      el.innerHTML = renderInline(protectCode(value));
-    } else {
-      el.textContent = value;
-    }
+    el.innerHTML = createCompiler().renderInlineText(value);
+  }
+
+  /* ——— Compiler ———
+   * render() makes a fresh compiler for every call: the code stash, the figure count and
+   * the color check live in its closure, so renders never share or leak state.
+   */
+  /**
+   * Mane MarkDown text → { meta, html }. meta holds the frontmatter fields; html is the
+   * document body. Alert sections, the TOC and media behavior are added by mount().
+   * Options: isColorDeclared(name) says whether --color-<name> exists (default: asks
+   * the page's CSS; without a DOM every name is accepted).
+   */
+  function render(raw, options = {}) {
+    const { meta, body } = parseFrontmatter(String(raw));
+    return { meta, html: createCompiler(options).renderBody(body) };
   }
 
   /* ——— Code protection ———
@@ -269,7 +276,6 @@
    * inside code stay literal. Everything that hands text to marked goes through
    * renderMarkdown / renderInline / plainText, which put the code back.
    */
-  let codeStash = [];
   const CODE_OPEN = "";
   const CODE_CLOSE = "";
   const CODE_MARK = /(\d+)/g;
@@ -278,79 +284,411 @@
   const BLOCK_MARK = /\ue002(\d+)\ue003/g;
   const BLOCK_PARAGRAPH = /<p>\ue002(\d+)\ue003<\/p>\n?/g;
 
-  function stashCode(code) {
-    codeStash.push(code);
-    return CODE_OPEN + (codeStash.length - 1) + CODE_CLOSE;
-  }
+  function createCompiler(options = {}) {
+    const isColorDeclared = options.isColorDeclared || defaultIsColorDeclared;
+    const codeStash = [];
+    let figureCounter = 0;
 
-  function protectCode(markdown) {
-    return String(markdown)
-      // Fenced blocks (``` or ~~~), closed by the same fence or the end of the file.
-      .replace(
-        /^([ \t]*)(\x60{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?(?:\n[ \t]*\2[\x60~]*[ \t]*(?=\r?\n|$)|(?![\s\S]))/gm,
-        (block, indent) => indent + stashCode(block.slice(indent.length))
-      )
-      // Inline code spans; never across a blank line.
-      .replace(
-        /(?<![\x60\\])(\x60+)(?!\x60)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!\x60)\1(?!\x60)/g,
-        (span) => stashCode(span)
-      );
-  }
-
-  /**
-   * Rendered block HTML is stashed too, so outer passes ({{dim}}, other blocks) and
-   * marked never touch it: marked sees a one-line placeholder paragraph, which is
-   * swapped for the block HTML after parsing. Block HTML may hold blank lines
-   * (code in a spoiler) that would end a raw HTML block early inside marked.
-   */
-  function finishedBlock(html) {
-    codeStash.push(html);
-    return `\n\n${BLOCK_OPEN}${codeStash.length - 1}${BLOCK_CLOSE}\n\n`;
-  }
-
-  function restoreCode(text) {
-    return String(text).replace(CODE_MARK, (_, i) => codeStash[Number(i)] ?? "");
-  }
-
-  function restoreBlocks(html) {
-    return String(html)
-      .replace(BLOCK_PARAGRAPH, (_, i) => codeStash[Number(i)] ?? "")
-      .replace(BLOCK_MARK, (_, i) => codeStash[Number(i)] ?? "");
-  }
-
-  /** Protected markdown → HTML ({{dim}} applied, code restored). */
-  function renderMarkdown(text, renderer) {
-    const marked = getMarked();
-    const md = restoreCode(applyInlineTags(text));
-    const options = renderer ? { gfm: true, breaks: false, renderer } : { gfm: true, breaks: false };
-    return restoreBlocks(marked.parse(md, options));
-  }
-
-  function renderInline(text) {
-    return getMarked().parseInline(restoreCode(applyInlineTags(text)), { gfm: true });
-  }
-
-  /** Protected text → original plain text (labels, captions, paths). */
-  function plainText(text) {
-    return restoreCode(text);
-  }
-
-  /**
-   * Mane MarkDown text → { meta, html }. meta holds the frontmatter fields; html is the
-   * document body. Alert sections, the TOC and media behavior are added by mount().
-   * Options: isColorDeclared(name) says whether --color-<name> exists (default: asks
-   * the page's CSS; without a DOM every name is accepted).
-   */
-  function render(raw, options = {}) {
-    const previous = isColorDeclared;
-    if (options.isColorDeclared) isColorDeclared = options.isColorDeclared;
-    try {
-      figureCounter = 0;
-      const { meta, body } = parseFrontmatter(String(raw));
-      return { meta, html: renderBody(body) };
-    } finally {
-      isColorDeclared = previous;
+    function stashCode(code) {
+      codeStash.push(code);
+      return CODE_OPEN + (codeStash.length - 1) + CODE_CLOSE;
     }
+
+    function protectCode(markdown) {
+      return String(markdown)
+        // Fenced blocks (``` or ~~~), closed by the same fence or the end of the file.
+        .replace(
+          /^([ \t]*)(\x60{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?(?:\n[ \t]*\2[\x60~]*[ \t]*(?=\r?\n|$)|(?![\s\S]))/gm,
+          (block, indent) => indent + stashCode(block.slice(indent.length))
+        )
+        // Inline code spans; never across a blank line.
+        .replace(
+          /(?<![\x60\\])(\x60+)(?!\x60)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!\x60)\1(?!\x60)/g,
+          (span) => stashCode(span)
+        );
+    }
+
+    /**
+     * Rendered block HTML is stashed too, so outer passes ({{dim}}, other blocks) and
+     * marked never touch it: marked sees a one-line placeholder paragraph, which is
+     * swapped for the block HTML after parsing. Block HTML may hold blank lines
+     * (code in a spoiler) that would end a raw HTML block early inside marked.
+     */
+    function finishedBlock(html) {
+      codeStash.push(html);
+      return `\n\n${BLOCK_OPEN}${codeStash.length - 1}${BLOCK_CLOSE}\n\n`;
+    }
+
+    function restoreCode(text) {
+      return String(text).replace(CODE_MARK, (_, i) => codeStash[Number(i)] ?? "");
+    }
+
+    function restoreBlocks(html) {
+      return String(html)
+        .replace(BLOCK_PARAGRAPH, (_, i) => codeStash[Number(i)] ?? "")
+        .replace(BLOCK_MARK, (_, i) => codeStash[Number(i)] ?? "");
+    }
+
+    /** Protected markdown → HTML ({{dim}} applied, code restored). */
+    function renderMarkdown(text, renderer) {
+      const marked = getMarked();
+      const md = restoreCode(applyInlineTags(text));
+      const options = renderer ? { gfm: true, breaks: false, renderer } : { gfm: true, breaks: false };
+      return restoreBlocks(marked.parse(md, options));
+    }
+
+    function renderInline(text) {
+      return getMarked().parseInline(restoreCode(applyInlineTags(text)), { gfm: true });
+    }
+
+    /** Protected text → original plain text (labels, captions, paths). */
+    function plainText(text) {
+      return restoreCode(text);
+    }
+
+    function renderBody(markdown) {
+      const marked = getMarked();
+      if (!marked) {
+        throw new Error("marked.js failed to load");
+      }
+
+      const renderer = new marked.Renderer();
+      const slugCounts = Object.create(null);
+
+      renderer.heading = function (token) {
+        let text = this.parser.parseInline(token.tokens);
+        const level = token.depth;
+
+        if (level === 1) {
+          return ""; // page H1 comes from frontmatter
+        }
+        if (level > 3) {
+          return `<h${level}>${text}</h${level}>`;
+        }
+
+        // ## {alert} Title
+        const isAlert = /^\s*\{alert\}\s*/i.test(text);
+        if (isAlert) {
+          text = text.replace(/^\s*\{alert\}\s*/i, "");
+        }
+
+        const slug = uniqueSlug(stripHtml(text), slugCounts);
+        const alertClass = isAlert ? ' class="is-alert"' : "";
+        return `<h${level} id="${slug}"${alertClass}>${text}</h${level}>`;
+      };
+
+      renderer.image = function (token) {
+        figureCounter += 1;
+        const href = token.href || "";
+        const title = token.title || "";
+        const text = token.text || "";
+        const caption = title || text || `Screenshot ${figureCounter}`;
+        return `
+          <figure class="shot">
+            ${mediaElement(href, text || caption, caption)}
+            <figcaption>${escapeHtml(caption)}</figcaption>
+          </figure>`;
+      };
+
+      // Input is already code-protected; the spoiler runs first and renders its inside with parseMd.
+      // Block bodies use the same renderer, so their headings get ids and images become figures.
+      const renderMd = (md) => renderMarkdown(md, renderer);
+      const transformBlocks = (md) =>
+        applyTrioBlocks(applySideBlocks(applyTreeBlocks(applySoundVideoBlocks(md, renderMd)), renderMd));
+      const parseMd = (md) => renderMarkdown(transformBlocks(md), renderer);
+
+      return parseMd(applySpoilerBlocks(protectCode(markdown), parseMd));
+    }
+
+    /**
+     * Sound video player (no autoplay; native controls; unmuted by default).
+     *
+     * :::video
+     * Track title | videos/theme.mp4
+     *
+     * Optional description under the player.
+     * :::
+     *
+     * Options on the opening line: :::video {loop} replays the video when it ends.
+     */
+    const VIDEO_OPTIONS = new Set(["loop"]);
+
+    function parseBlockOptions(text, known, block) {
+      const options = new Set();
+      for (const [, name] of String(text || "").matchAll(/\{([a-z][a-z0-9-]*)\}/gi)) {
+        const key = name.toLowerCase();
+        if (known.has(key)) options.add(key);
+        else console.warn(`Mane MarkDown: unknown option {${name}} on :::${block}`);
+      }
+      return options;
+    }
+
+    function applySoundVideoBlocks(markdown, renderMd) {
+      return markdown.replace(/:::video(?:[ \t]+([^\r\n]*))?\r?\n([\s\S]*?)\r?\n:::/g, (whole, optionText, body) => {
+        const options = parseBlockOptions(optionText, VIDEO_OPTIONS, "video");
+        const lines = body.split(/\r?\n/);
+        let i = 0;
+        while (i < lines.length && !lines[i].trim()) i += 1;
+        const head = i < lines.length ? parseLabelPath(lines[i], isVideoPath) : null;
+        if (!head) return whole;
+
+        const label = head.label;
+        const rest = lines.slice(i + 1).join("\n").trim();
+        const labelHtml = label
+          ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
+          : "";
+        const bodyHtml = rest
+          ? `<div class="shot-video-sound-body">${renderMd(rest).trim()}</div>`
+          : "";
+
+        const caption = label || "Video";
+        const html = `<figure class="shot-video-sound"><video class="shot-video-sound-el" src="${escapeAttr(head.src)}" controls playsinline${options.has("loop") ? ' data-loop="1"' : ""} preload="metadata" title="${escapeAttr(caption)}"></video><figcaption>${labelHtml}${bodyHtml}</figcaption></figure>`;
+
+        return finishedBlock(html);
+      });
+    }
+
+    /**
+     * Collapsible spoiler (collapsed by default).
+     *
+     * :::spoiler Optional title
+     * Hidden content…
+     * :::
+     *
+     * Title may sit on the opening line or the first body line.
+     */
+    function applySpoilerBlocks(markdown, parseMd) {
+      return markdown.replace(
+        /:::spoiler(?:[ \t]+([^\r\n]+))?\r?\n([\s\S]*?)\r?\n:::/g,
+        (_, inlineTitle, body) => {
+          let title = (inlineTitle || "").trim();
+          let rest = body;
+
+          if (!title) {
+            const lines = body.split(/\r?\n/);
+            let start = 0;
+            while (start < lines.length && !lines[start].trim()) start += 1;
+
+            if (start < lines.length) {
+              const first = lines[start].trim();
+              const isContentStart =
+                /^(:::|[-*+]|\d+\.|!\[|<|\ue000|\ue002)/.test(first) ||
+                isMediaPath(first.split("|")[0].trim());
+              if (!isContentStart) {
+                title = first;
+                rest = lines.slice(start + 1).join("\n").trim();
+              }
+            }
+          }
+
+          if (!title) title = "Details";
+
+          const titleHtml = renderInline(title);
+          const innerHtml = rest.trim() ? parseMd(rest.trim()).trim() : "";
+
+          return finishedBlock(`<details class="spoiler"><summary class="spoiler-summary">${titleHtml}</summary><div class="spoiler-body">${innerHtml}</div></details>`);
+        }
+      );
+    }
+
+    /**
+     * Vertical tree from nested markdown lists.
+     *
+     * :::tree
+     * - Root
+     *   - Child A {red}
+     *     - Leaf {#ffaaff}
+     *   - Child B
+     * :::
+     *
+     * Optional node color at the end of the item: {name} or {#hex}.
+     */
+    function applyTreeBlocks(markdown) {
+      return markdown.replace(/:::tree\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
+        const roots = parseMdListTree(body);
+        if (!roots.length) return whole;
+        return finishedBlock(`<div class="tree-view" role="tree">${renderTreeForest(roots)}</div>`);
+      });
+    }
+
+    function parseMdListTree(text) {
+      const root = { text: "", children: [], color: null };
+      const stack = [{ indent: -1, node: root }];
+
+      text.split(/\r?\n/).forEach((rawLine) => {
+        const match = rawLine.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+        if (!match) return;
+
+        const indent = match[1].replace(/\t/g, "  ").length;
+        const { text: label, color } = takeColor(match[3]);
+        const node = {
+          text: label,
+          color: color || inferColor(plainText(label)),
+          children: [],
+        };
+
+        while (stack.length > 1 && indent <= stack[stack.length - 1].indent) {
+          stack.pop();
+        }
+
+        stack[stack.length - 1].node.children.push(node);
+        stack.push({ indent, node });
+      });
+
+      return root.children;
+    }
+
+    function renderTreeForest(nodes) {
+      return `<ul class="tree-level">${nodes.map(renderTreeNode).join("")}</ul>`;
+    }
+
+    function renderTreeNode(node) {
+      const label = renderInline(node.text);
+      const kids = node.children.length ? renderTreeForest(node.children) : "";
+      return `<li class="tree-node" role="treeitem"><div class="tree-card${colorAttrs(node.color)}>${label}</div>${kids}</li>`;
+    }
+
+    /**
+     * Vertical screenshot + text panel.
+     *
+     * :::side
+     * Problem | images/hub.png
+     *
+     * Body text here. Supports **markdown**, lists, and {{dim}} text.
+     * :::
+     *
+     * Optional color at the end of the first line: Problem | images/hub.png {red}
+     */
+    function applySideBlocks(markdown, renderMd) {
+      return markdown.replace(/:::side\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
+        const lines = body.split(/\r?\n/);
+        let start = 0;
+        while (start < lines.length && !lines[start].trim()) start += 1;
+        if (start >= lines.length) return whole;
+
+        const { text: headText, color: explicitColor } = takeColor(lines[start]);
+        const head = parseLabelPath(headText, isMediaPath);
+        if (!head) return whole;
+
+        const rest = lines.slice(start + 1).join("\n").trim();
+        const label = head.label;
+        const color = explicitColor || inferColor(label);
+
+        figureCounter += 1;
+        const caption = label || "Screenshot";
+        const labelHtml = label
+          ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
+          : "";
+        const textInner = rest ? renderMd(rest) : "";
+
+        return finishedBlock(`<div class="shot-side${colorAttrs(color)}>
+    <figure class="shot-side-media">
+      ${mediaElement(head.src, caption, caption)}
+    </figure>
+    <div class="shot-side-text">
+      ${labelHtml}
+      <div class="shot-side-body">${textInner}</div>
+    </div>
+  </div>`);
+      });
+    }
+
+    /**
+     * Comparison row, 1–4 items, one per line: Label | path | optional description
+     *
+     * :::trio
+     * Setup | images/a.png | Short description
+     * Problem | images/b.png | How it works now
+     * Solution | images/c.png | How it should work {#7cf29a}
+     * :::
+     *
+     * Optional color at the end of the line: {name} or {#hex}. Without one, labels
+     * starting with Setup / Problem / Solution (and synonyms) get gold / red / green.
+     */
+    function applyTrioBlocks(markdown) {
+      return markdown.replace(/:::trio\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
+        const items = [];
+
+        body.split(/\r?\n/).forEach((rawLine) => {
+          if (!rawLine.trim()) return;
+          const { text, color } = takeColor(rawLine);
+          const parts = text.split("|").map((s) => s.trim());
+          if (parts.length < 2 || !isMediaPath(plainText(parts[1]))) return;
+          const label = plainText(parts[0]);
+          items.push({
+            label,
+            color: color || inferColor(label),
+            src: plainText(parts[1]),
+            desc: plainText(parts.slice(2).join(" | ")),
+          });
+        });
+
+        if (!items.length) return whole;
+
+        const cols = Math.min(Math.max(items.length, 1), 4);
+        const figures = items
+          .map((item) => {
+            figureCounter += 1;
+            const caption = [item.label, item.desc].filter(Boolean).join(" — ");
+            const labelHtml = item.label
+              ? `<span class="shot-trio-label">${escapeHtml(item.label)}</span>`
+              : "";
+            const descHtml = item.desc
+              ? `<span class="shot-trio-desc">${escapeHtml(item.desc)}</span>`
+              : "";
+            return `
+              <figure class="shot-trio-item${colorAttrs(item.color)}>
+                ${mediaElement(item.src, caption || item.label || "Screenshot", caption)}
+                <figcaption>${labelHtml}${descHtml}</figcaption>
+              </figure>`;
+          })
+          .join("");
+
+        return finishedBlock(`<div class="shot-trio" data-cols="${cols}">${figures}</div>`);
+      });
+    }
+
+    /** "Label | path" → { label, src }, or null when the line has another shape. */
+    function parseLabelPath(line, acceptPath) {
+      const parts = line.split("|").map((s) => s.trim());
+      if (parts.length !== 2) return null;
+      const src = plainText(parts[1]);
+      if (!acceptPath(src)) return null;
+      return { label: plainText(parts[0]), src };
+    }
+
+    function takeColor(line) {
+      const str = String(line);
+      const match = str.match(COLOR_TOKEN);
+      if (!match) return { text: str.trim(), color: null };
+      return { text: str.slice(0, match.index).trim(), color: resolveColor(match[1]) };
+    }
+
+    function resolveColor(token) {
+      if (token.startsWith("#")) return token;
+      const name = token.toLowerCase();
+      if (!isColorDeclared(name)) {
+        console.warn(`Mane MarkDown: unknown color {${token}}; declare --color-${name} in your CSS`);
+        return null;
+      }
+      return `var(--color-${name})`;
+    }
+
+    /** Default colors from label wording, used only when no {color} is given. */
+    function inferColor(label) {
+      const t = (label || "").toLowerCase();
+      let name = null;
+      if (/^(now|current|today|problem|bad)\b/.test(t) || /\bnow\b/.test(t)) name = "red";
+      else if (/^(should|goal|better|ideal|fixed|good|solution)\b/.test(t) || /should/.test(t)) name = "green";
+      else if (/^(setup|before|context|start)\b/.test(t)) name = "gold";
+      return name ? resolveColor(name) : null;
+    }
+
+    return {
+      renderBody,
+      /** One line of Markdown (frontmatter fields), with code protected. */
+      renderInlineText: (text) => renderInline(protectCode(text)),
+    };
   }
 
   function getMarked() {
@@ -371,318 +709,6 @@
     });
   }
 
-  function renderBody(markdown) {
-    const marked = getMarked();
-    if (!marked) {
-      throw new Error("marked.js failed to load");
-    }
-
-    codeStash = [];
-    const renderer = new marked.Renderer();
-    const slugCounts = Object.create(null);
-
-    renderer.heading = function (token) {
-      let text = this.parser.parseInline(token.tokens);
-      const level = token.depth;
-
-      if (level === 1) {
-        return ""; // page H1 comes from frontmatter
-      }
-      if (level > 3) {
-        return `<h${level}>${text}</h${level}>`;
-      }
-
-      // ## {alert} Title
-      const isAlert = /^\s*\{alert\}\s*/i.test(text);
-      if (isAlert) {
-        text = text.replace(/^\s*\{alert\}\s*/i, "");
-      }
-
-      const slug = uniqueSlug(stripHtml(text), slugCounts);
-      const alertClass = isAlert ? ' class="is-alert"' : "";
-      return `<h${level} id="${slug}"${alertClass}>${text}</h${level}>`;
-    };
-
-    renderer.image = function (token) {
-      figureCounter += 1;
-      const href = token.href || "";
-      const title = token.title || "";
-      const text = token.text || "";
-      const caption = title || text || `Screenshot ${figureCounter}`;
-      return `
-        <figure class="shot">
-          ${mediaElement(href, text || caption, caption)}
-          <figcaption>${escapeHtml(caption)}</figcaption>
-        </figure>`;
-    };
-
-    // Input is already code-protected; the spoiler runs first and renders its inside with parseMd.
-    // Block bodies use the same renderer, so their headings get ids and images become figures.
-    const renderMd = (md) => renderMarkdown(md, renderer);
-    const transformBlocks = (md) =>
-      applyTrioBlocks(applySideBlocks(applyTreeBlocks(applySoundVideoBlocks(md, renderMd)), renderMd));
-    const parseMd = (md) => renderMarkdown(transformBlocks(md), renderer);
-
-    return parseMd(applySpoilerBlocks(protectCode(markdown), parseMd));
-  }
-
-  /**
-   * Sound video player (no autoplay; native controls; unmuted by default).
-   *
-   * :::video
-   * Track title | videos/theme.mp4
-   *
-   * Optional description under the player.
-   * :::
-   *
-   * Options on the opening line: :::video {loop} replays the video when it ends.
-   */
-  const VIDEO_OPTIONS = new Set(["loop"]);
-
-  function parseBlockOptions(text, known, block) {
-    const options = new Set();
-    for (const [, name] of String(text || "").matchAll(/\{([a-z][a-z0-9-]*)\}/gi)) {
-      const key = name.toLowerCase();
-      if (known.has(key)) options.add(key);
-      else console.warn(`Mane MarkDown: unknown option {${name}} on :::${block}`);
-    }
-    return options;
-  }
-
-  function applySoundVideoBlocks(markdown, renderMd) {
-    return markdown.replace(/:::video(?:[ \t]+([^\r\n]*))?\r?\n([\s\S]*?)\r?\n:::/g, (whole, optionText, body) => {
-      const options = parseBlockOptions(optionText, VIDEO_OPTIONS, "video");
-      const lines = body.split(/\r?\n/);
-      let i = 0;
-      while (i < lines.length && !lines[i].trim()) i += 1;
-      const head = i < lines.length ? parseLabelPath(lines[i], isVideoPath) : null;
-      if (!head) return whole;
-
-      const label = head.label;
-      const rest = lines.slice(i + 1).join("\n").trim();
-      const labelHtml = label
-        ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
-        : "";
-      const bodyHtml = rest
-        ? `<div class="shot-video-sound-body">${renderMd(rest).trim()}</div>`
-        : "";
-
-      const caption = label || "Video";
-      const html = `<figure class="shot-video-sound"><video class="shot-video-sound-el" src="${escapeAttr(head.src)}" controls playsinline${options.has("loop") ? ' data-loop="1"' : ""} preload="metadata" title="${escapeAttr(caption)}"></video><figcaption>${labelHtml}${bodyHtml}</figcaption></figure>`;
-
-      return finishedBlock(html);
-    });
-  }
-
-  /**
-   * Collapsible spoiler (collapsed by default).
-   *
-   * :::spoiler Optional title
-   * Hidden content…
-   * :::
-   *
-   * Title may sit on the opening line or the first body line.
-   */
-  function applySpoilerBlocks(markdown, parseMd) {
-    return markdown.replace(
-      /:::spoiler(?:[ \t]+([^\r\n]+))?\r?\n([\s\S]*?)\r?\n:::/g,
-      (_, inlineTitle, body) => {
-        let title = (inlineTitle || "").trim();
-        let rest = body;
-
-        if (!title) {
-          const lines = body.split(/\r?\n/);
-          let start = 0;
-          while (start < lines.length && !lines[start].trim()) start += 1;
-
-          if (start < lines.length) {
-            const first = lines[start].trim();
-            const isContentStart =
-              /^(:::|[-*+]|\d+\.|!\[|<|\ue000|\ue002)/.test(first) ||
-              isMediaPath(first.split("|")[0].trim());
-            if (!isContentStart) {
-              title = first;
-              rest = lines.slice(start + 1).join("\n").trim();
-            }
-          }
-        }
-
-        if (!title) title = "Details";
-
-        const titleHtml = renderInline(title);
-        const innerHtml = rest.trim() ? parseMd(rest.trim()).trim() : "";
-
-        return finishedBlock(`<details class="spoiler"><summary class="spoiler-summary">${titleHtml}</summary><div class="spoiler-body">${innerHtml}</div></details>`);
-      }
-    );
-  }
-
-  /**
-   * Vertical tree from nested markdown lists.
-   *
-   * :::tree
-   * - Root
-   *   - Child A {red}
-   *     - Leaf {#ffaaff}
-   *   - Child B
-   * :::
-   *
-   * Optional node color at the end of the item: {name} or {#hex}.
-   */
-  function applyTreeBlocks(markdown) {
-    return markdown.replace(/:::tree\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
-      const roots = parseMdListTree(body);
-      if (!roots.length) return whole;
-      return finishedBlock(`<div class="tree-view" role="tree">${renderTreeForest(roots)}</div>`);
-    });
-  }
-
-  function parseMdListTree(text) {
-    const root = { text: "", children: [], color: null };
-    const stack = [{ indent: -1, node: root }];
-
-    text.split(/\r?\n/).forEach((rawLine) => {
-      const match = rawLine.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
-      if (!match) return;
-
-      const indent = match[1].replace(/\t/g, "  ").length;
-      const { text: label, color } = takeColor(match[3]);
-      const node = {
-        text: label,
-        color: color || inferColor(plainText(label)),
-        children: [],
-      };
-
-      while (stack.length > 1 && indent <= stack[stack.length - 1].indent) {
-        stack.pop();
-      }
-
-      stack[stack.length - 1].node.children.push(node);
-      stack.push({ indent, node });
-    });
-
-    return root.children;
-  }
-
-  function renderTreeForest(nodes) {
-    return `<ul class="tree-level">${nodes.map(renderTreeNode).join("")}</ul>`;
-  }
-
-  function renderTreeNode(node) {
-    const label = renderInline(node.text);
-    const kids = node.children.length ? renderTreeForest(node.children) : "";
-    return `<li class="tree-node" role="treeitem"><div class="tree-card${colorAttrs(node.color)}>${label}</div>${kids}</li>`;
-  }
-
-  /**
-   * Vertical screenshot + text panel.
-   *
-   * :::side
-   * Problem | images/hub.png
-   *
-   * Body text here. Supports **markdown**, lists, and {{dim}} text.
-   * :::
-   *
-   * Optional color at the end of the first line: Problem | images/hub.png {red}
-   */
-  function applySideBlocks(markdown, renderMd) {
-    return markdown.replace(/:::side\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
-      const lines = body.split(/\r?\n/);
-      let start = 0;
-      while (start < lines.length && !lines[start].trim()) start += 1;
-      if (start >= lines.length) return whole;
-
-      const { text: headText, color: explicitColor } = takeColor(lines[start]);
-      const head = parseLabelPath(headText, isMediaPath);
-      if (!head) return whole;
-
-      const rest = lines.slice(start + 1).join("\n").trim();
-      const label = head.label;
-      const color = explicitColor || inferColor(label);
-
-      figureCounter += 1;
-      const caption = label || "Screenshot";
-      const labelHtml = label
-        ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
-        : "";
-      const textInner = rest ? renderMd(rest) : "";
-
-      return finishedBlock(`<div class="shot-side${colorAttrs(color)}>
-  <figure class="shot-side-media">
-    ${mediaElement(head.src, caption, caption)}
-  </figure>
-  <div class="shot-side-text">
-    ${labelHtml}
-    <div class="shot-side-body">${textInner}</div>
-  </div>
-</div>`);
-    });
-  }
-
-  /**
-   * Comparison row, 1–4 items, one per line: Label | path | optional description
-   *
-   * :::trio
-   * Setup | images/a.png | Short description
-   * Problem | images/b.png | How it works now
-   * Solution | images/c.png | How it should work {#7cf29a}
-   * :::
-   *
-   * Optional color at the end of the line: {name} or {#hex}. Without one, labels
-   * starting with Setup / Problem / Solution (and synonyms) get gold / red / green.
-   */
-  function applyTrioBlocks(markdown) {
-    return markdown.replace(/:::trio\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
-      const items = [];
-
-      body.split(/\r?\n/).forEach((rawLine) => {
-        if (!rawLine.trim()) return;
-        const { text, color } = takeColor(rawLine);
-        const parts = text.split("|").map((s) => s.trim());
-        if (parts.length < 2 || !isMediaPath(plainText(parts[1]))) return;
-        const label = plainText(parts[0]);
-        items.push({
-          label,
-          color: color || inferColor(label),
-          src: plainText(parts[1]),
-          desc: plainText(parts.slice(2).join(" | ")),
-        });
-      });
-
-      if (!items.length) return whole;
-
-      const cols = Math.min(Math.max(items.length, 1), 4);
-      const figures = items
-        .map((item) => {
-          figureCounter += 1;
-          const caption = [item.label, item.desc].filter(Boolean).join(" — ");
-          const labelHtml = item.label
-            ? `<span class="shot-trio-label">${escapeHtml(item.label)}</span>`
-            : "";
-          const descHtml = item.desc
-            ? `<span class="shot-trio-desc">${escapeHtml(item.desc)}</span>`
-            : "";
-          return `
-            <figure class="shot-trio-item${colorAttrs(item.color)}>
-              ${mediaElement(item.src, caption || item.label || "Screenshot", caption)}
-              <figcaption>${labelHtml}${descHtml}</figcaption>
-            </figure>`;
-        })
-        .join("");
-
-      return finishedBlock(`<div class="shot-trio" data-cols="${cols}">${figures}</div>`);
-    });
-  }
-
-  /** "Label | path" → { label, src }, or null when the line has another shape. */
-  function parseLabelPath(line, acceptPath) {
-    const parts = line.split("|").map((s) => s.trim());
-    if (parts.length !== 2) return null;
-    const src = plainText(parts[1]);
-    if (!acceptPath(src)) return null;
-    return { label: plainText(parts[0]), src };
-  }
-
   /* ——— Colors ———
    * {name}  → var(--color-name), declared in the "Mane MarkDown palette" in mane-md.css.
    * {#hex}  → used as is (#rgb, #rgba, #rrggbb, #rrggbbaa).
@@ -690,38 +716,11 @@
    */
   const COLOR_TOKEN = /\s*\{(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z][a-z0-9-]*)\}\s*$/i;
 
-  function takeColor(line) {
-    const str = String(line);
-    const match = str.match(COLOR_TOKEN);
-    if (!match) return { text: str.trim(), color: null };
-    return { text: str.slice(0, match.index).trim(), color: resolveColor(match[1]) };
-  }
-
-  function resolveColor(token) {
-    if (token.startsWith("#")) return token;
-    const name = token.toLowerCase();
-    if (!isColorDeclared(name)) {
-      console.warn(`Mane MarkDown: unknown color {${token}}; declare --color-${name} in your CSS`);
-      return null;
-    }
-    return `var(--color-${name})`;
-  }
-
   function defaultIsColorDeclared(name) {
     if (!root.document || typeof getComputedStyle !== "function") return true;
     return Boolean(
       getComputedStyle(root.document.documentElement).getPropertyValue(`--color-${name}`).trim()
     );
-  }
-
-  /** Default colors from label wording, used only when no {color} is given. */
-  function inferColor(label) {
-    const t = (label || "").toLowerCase();
-    let name = null;
-    if (/^(now|current|today|problem|bad)\b/.test(t) || /\bnow\b/.test(t)) name = "red";
-    else if (/^(should|goal|better|ideal|fixed|good|solution)\b/.test(t) || /should/.test(t)) name = "green";
-    else if (/^(setup|before|context|start)\b/.test(t)) name = "gold";
-    return name ? resolveColor(name) : null;
   }
 
   /** Closes an open class attribute and adds the color: `class="x${colorAttrs(c)}>` */
