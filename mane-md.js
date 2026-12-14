@@ -119,7 +119,7 @@
       console.error(err);
       els.content.innerHTML = `
         <div class="error-state">
-          <p><strong>Could not load <code>${CONTENT_URL}</code>.</strong></p>
+          <p><strong>Could not load <code>${escapeHtml(CONTENT_URL)}</code>.</strong></p>
           <p>Serve this folder over HTTP (browsers block local <code>fetch</code> from <code>file://</code>):</p>
           <div class="copy-block">
             <pre><code>python3 -m http.server 8080</code></pre>
