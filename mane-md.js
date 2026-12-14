@@ -904,7 +904,7 @@
   function buildToc() {
     if (!els.toc) return;
     if (!outline.length) {
-      els.toc.innerHTML = "<p class=\"toc-hint\">No sections yet — add ## and ### headings in ${escapeHtml(CONTENT_URL)}.</p>";
+      els.toc.innerHTML = `<p class="toc-hint">No sections yet — add ## and ### headings in ${escapeHtml(CONTENT_URL)}.</p>`;
       return;
     }
 
