@@ -32,8 +32,12 @@ EditorFactory.getInstance().eventMulticaster.addCaretListener(object : CaretList
 val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 0)
 server.createContext("/caret") { ex ->
     val origin = ex.requestHeaders.getFirst("Origin") ?: ""
-    // Only local pages may read it.
-    if (origin.isEmpty() || Regex("""^https?://(localhost|127\.0\.0\.1)(:\d+)?$""").matches(origin)) {
+    val host = ex.requestHeaders.getFirst("Host") ?: ""
+    // Only local pages may read it. The Host check stops DNS rebinding: a rebound page
+    // sends its own domain as Host, and a same-origin fetch sends no Origin.
+    val localHost = host == "127.0.0.1:$port" || host == "localhost:$port"
+    val localOrigin = origin.isEmpty() || Regex("""^https?://(localhost|127\.0\.0\.1)(:\d+)?$""").matches(origin)
+    if (localHost && localOrigin) {
         if (origin.isNotEmpty()) ex.responseHeaders.add("Access-Control-Allow-Origin", origin)
         ex.responseHeaders.add("Content-Type", "application/json")
         ex.responseHeaders.add("Cache-Control", "no-store")
