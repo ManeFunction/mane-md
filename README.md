@@ -63,7 +63,9 @@ A minimal page:
 
 - `data-src` is the file to show, relative to the page. Without it, mane-md.js loads `content.mane.md`.
 - mane-md.js creates the page layout. For your own layout, copy `SHELL_HTML` from mane-md.js into the page and change
-  it: mane-md.js keeps the layout of a page that already has an element with `id="content"`.
+  it: mane-md.js keeps the layout of a page that already has an element with `id="content"`. Only `#content` is
+  required; the table of contents, the title fields and the footer are filled in when their elements exist, and the
+  lightbox is added when the page has none.
 - Open the page over HTTP, not as a file: browsers block loading `content.mane.md` from `file://`. Locally, run
   `python3 -m http.server 8080` in the site folder and open `http://localhost:8080`.
 

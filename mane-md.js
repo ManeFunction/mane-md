@@ -54,8 +54,10 @@
           </footer>
         </div>
       </div>
-    </div>
+    </div>`;
 
+  /** Added on its own when a custom layout leaves it out. */
+  const LIGHTBOX_HTML = `
     <div class="lightbox" id="lightbox" hidden>
       <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close image">
         ×
@@ -84,8 +86,12 @@
    */
   async function mount(options = {}) {
     CONTENT_URL = options.src || DEFAULT_SRC;
+    // A page with its own #content keeps its layout; every other element is optional.
     if (!root.document.getElementById("content")) {
       root.document.body.insertAdjacentHTML("afterbegin", SHELL_HTML);
+    }
+    if (!root.document.getElementById("lightbox")) {
+      root.document.body.insertAdjacentHTML("beforeend", LIGHTBOX_HTML);
     }
     els = {
       content: document.getElementById("content"),
@@ -221,24 +227,24 @@
   function applyMeta(meta) {
     const title = meta.title || document.title || "Untitled";
     document.title = title;
-    els.docTitle.textContent = title;
-    els.docHeading.textContent = title;
-    els.docLede.textContent = meta.lede || "";
-    els.docMeta.textContent = meta.meta || "";
-    if (!meta.lede) els.docLede.hidden = true;
-    if (!meta.meta) els.docMeta.hidden = true;
+    setText(els.docTitle, title);
+    setText(els.docHeading, title);
+    setText(els.docLede, meta.lede || "");
+    setText(els.docMeta, meta.meta || "");
+    if (els.docLede && !meta.lede) els.docLede.hidden = true;
+    if (els.docMeta && !meta.meta) els.docMeta.hidden = true;
     if (els.docKicker) {
       els.docKicker.textContent = meta.kicker || "";
       els.docKicker.hidden = !meta.kicker;
     }
 
     setInlineField(els.docNote, meta.note);
-    if (meta.footer) {
-      setInlineField(els.docFooterText, meta.footer);
-      els.docFooter.hidden = false;
-    } else {
-      els.docFooter.hidden = true;
-    }
+    setInlineField(els.docFooterText, meta.footer);
+    if (els.docFooter) els.docFooter.hidden = !meta.footer;
+  }
+
+  function setText(el, text) {
+    if (el) el.textContent = text;
   }
 
   function setInlineField(el, value) {
@@ -789,6 +795,7 @@
   }
 
   function buildToc() {
+    if (!els.toc) return;
     const headings = els.content.querySelectorAll("h2, h3");
     if (!headings.length) {
       els.toc.innerHTML = "<p class=\"toc-hint\">No sections yet — add ## and ### headings in ${escapeHtml(CONTENT_URL)}.</p>";
@@ -910,6 +917,7 @@
   }
 
   function observeActiveSection() {
+    if (!els.toc) return;
     const links = [...els.toc.querySelectorAll("a")];
     if (!links.length) return;
 
@@ -968,6 +976,9 @@
   }
 
   function setupMobileToc() {
+    const panel = document.querySelector(".toc-panel");
+    if (!panel) return;
+
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "toc-toggle";
@@ -978,8 +989,6 @@
     const overlay = document.createElement("div");
     overlay.className = "toc-overlay";
     document.body.appendChild(overlay);
-
-    const panel = document.querySelector(".toc-panel");
 
     const open = () => {
       panel.classList.add("is-open");
