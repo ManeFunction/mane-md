@@ -72,6 +72,11 @@
 
   let CONTENT_URL = DEFAULT_SRC;
   let els = null;
+  let pageReady = false;
+  let closeMobileToc = () => {};
+  /* Rebuilt on every render; the previous ones are disconnected first. */
+  let videoObserver = null;
+  let sectionObserver = null;
 
   const COPY_ICON = '<svg class="copy-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
   const CHECK_ICON = '<svg class="copy-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -107,8 +112,12 @@
       lightboxClose: document.getElementById("lightbox-close"),
     };
 
-    setupMobileToc();
-    setupLightbox();
+    // Once per page: a second mount() re-renders into the same shell.
+    if (!pageReady) {
+      setupMobileToc();
+      setupLightbox();
+      pageReady = true;
+    }
 
     try {
       await ensureMarked();
@@ -946,6 +955,9 @@
    * Sound players (.shot-video-sound-el) are excluded — they use native controls.
    */
   function enhanceVideos() {
+    if (videoObserver) videoObserver.disconnect();
+    videoObserver = null;
+
     const videos = [...els.content.querySelectorAll("video.shot-video")];
     const soundVideos = [
       ...els.content.querySelectorAll("video.shot-video-sound-el"),
@@ -1003,7 +1015,7 @@
       });
     });
 
-    const observer = new IntersectionObserver(
+    videoObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           const video = entry.target;
@@ -1022,10 +1034,12 @@
       { threshold: .35 }
     );
 
-    videos.forEach((video) => observer.observe(video));
+    videos.forEach((video) => videoObserver.observe(video));
   }
 
   function observeActiveSection() {
+    if (sectionObserver) sectionObserver.disconnect();
+    sectionObserver = null;
     if (!els.toc) return;
     const links = [...els.toc.querySelectorAll("a")];
     if (!links.length) return;
@@ -1037,7 +1051,7 @@
     });
 
     const headings = outlineHeadings();
-    const observer = new IntersectionObserver(
+    sectionObserver = new IntersectionObserver(
       (entries) => {
         const visible = entries
           .filter((e) => e.isIntersecting)
@@ -1054,7 +1068,7 @@
       }
     );
 
-    headings.forEach((h) => observer.observe(h));
+    headings.forEach((h) => sectionObserver.observe(h));
   }
 
   function setupLightbox() {
@@ -1116,11 +1130,7 @@
     });
     overlay.addEventListener("click", close);
 
-    window.closeMobileToc = close;
-  }
-
-  function closeMobileToc() {
-    if (typeof window.closeMobileToc === "function") window.closeMobileToc();
+    closeMobileToc = close;
   }
 
   /** counts holds every id handed out, so "Section" after "Section 2" can't reuse section-2. */
