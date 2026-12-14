@@ -102,6 +102,14 @@ test(":::side survives blank lines in code and an empty label", () => {
   assert.ok(!unlabeled.includes("&lt;div"));
 });
 
+test("headings and images inside :::side and :::video bodies are rendered like the page", () => {
+  const side = render("## Intro\n:::side\nNow | a.png\n\n## Inside\n![pic](b.png)\n:::").html;
+  assert.match(side, /<h2 id="inside">Inside<\/h2>/);
+  assert.match(side, /<figure class="shot">/);
+  const video = render(":::video\nTheme | v/t.mp4\n\n### Notes\n:::").html;
+  assert.match(video, /<h3 id="notes">Notes<\/h3>/);
+});
+
 test("labels and paths are escaped", () => {
   const { html } = render(':::trio\n<b>x</b> | a.png?"q | d\n:::');
   assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;"));

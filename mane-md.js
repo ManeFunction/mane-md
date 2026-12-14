@@ -411,8 +411,10 @@
     };
 
     // Input is already code-protected; the spoiler runs first and renders its inside with parseMd.
+    // Block bodies use the same renderer, so their headings get ids and images become figures.
+    const renderMd = (md) => renderMarkdown(md, renderer);
     const transformBlocks = (md) =>
-      applyTrioBlocks(applySideBlocks(applyTreeBlocks(applySoundVideoBlocks(md))));
+      applyTrioBlocks(applySideBlocks(applyTreeBlocks(applySoundVideoBlocks(md, renderMd)), renderMd));
     const parseMd = (md) => renderMarkdown(transformBlocks(md), renderer);
 
     return parseMd(applySpoilerBlocks(protectCode(markdown), parseMd));
@@ -441,7 +443,7 @@
     return options;
   }
 
-  function applySoundVideoBlocks(markdown) {
+  function applySoundVideoBlocks(markdown, renderMd) {
     return markdown.replace(/:::video(?:[ \t]+([^\r\n]*))?\r?\n([\s\S]*?)\r?\n:::/g, (whole, optionText, body) => {
       const options = parseBlockOptions(optionText, VIDEO_OPTIONS, "video");
       const lines = body.split(/\r?\n/);
@@ -456,7 +458,7 @@
         ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
         : "";
       const bodyHtml = rest
-        ? `<div class="shot-video-sound-body">${renderMarkdown(rest).trim()}</div>`
+        ? `<div class="shot-video-sound-body">${renderMd(rest).trim()}</div>`
         : "";
 
       const caption = label || "Video";
@@ -577,7 +579,7 @@
    *
    * Optional color at the end of the first line: Problem | images/hub.png {red}
    */
-  function applySideBlocks(markdown) {
+  function applySideBlocks(markdown, renderMd) {
     return markdown.replace(/:::side\s*\r?\n([\s\S]*?)\r?\n:::/g, (whole, body) => {
       const lines = body.split(/\r?\n/);
       let start = 0;
@@ -597,7 +599,7 @@
       const labelHtml = label
         ? `<span class="shot-trio-label">${escapeHtml(label)}</span>`
         : "";
-      const textInner = rest ? renderMarkdown(rest) : "";
+      const textInner = rest ? renderMd(rest) : "";
 
       return finishedBlock(`<div class="shot-side${colorAttrs(color)}>
   <figure class="shot-side-media">
