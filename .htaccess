@@ -1,5 +1,6 @@
-# Deploy guard. The site deploys this whole repository into public_html/mane-md;
-# only the runtime files and the docs may be reachable from the web.
+# Deploy guard. deploy.yml uploads this repository into the site's mane-md folder on every push to main;
+# only the runtime files, the docs and the example may be reachable from the web.
+# The dotfile rule also hides the deploy action's .ftp-deploy-sync-state.json.
 Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On

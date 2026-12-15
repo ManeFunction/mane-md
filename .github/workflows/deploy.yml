@@ -1,0 +1,61 @@
+# Push to main -> tests -> upload to the site's mane-md folder on Hostinger over FTPS.
+# This is the site's own copy and follows main. Public versions on jsDelivr come only from vX.Y.Z tags (release.yml).
+# Secrets: FTP_USERNAME, FTP_PASSWORD, FTP_IP (FTP_IP may also be a repository variable).
+# The FTP account is rooted at the project's folder, so server-dir is ./
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Hostinger's FTP server presents a *.hstgr.io certificate. Reaching the server
+      # under a *.hstgr.io name keeps full certificate verification on.
+      - name: Map FTP host to the hstgr.io certificate
+        env:
+          FTP_IP: ${{ vars.FTP_IP || secrets.FTP_IP }}
+        run: |
+          [[ "$FTP_IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Set FTP_IP (secret or variable) to the server's IPv4 address"; exit 1; }
+          echo "$FTP_IP deploy.hstgr.io" | sudo tee -a /etc/hosts > /dev/null
+
+      # Only files this action uploaded are ever changed or deleted on the server,
+      # so hand-placed files stay untouched. .htaccess is uploaded and guards the folder.
+      - name: Upload over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
+        with:
+          server: deploy.hstgr.io
+          protocol: ftps
+          security: strict
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: ./
+          server-dir: ./
+          log-level: verbose
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            .github/**
+            tests/**
+            tools/**
+            package.json
+            package-lock.json
