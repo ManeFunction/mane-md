@@ -1,7 +1,7 @@
 # Push to main -> tests -> upload to the site's mane-md folder on Hostinger over FTPS.
 # This is the site's own copy and follows main. Public versions on jsDelivr come only from vX.Y.Z tags (release.yml).
 # Secrets: FTP_USERNAME, FTP_PASSWORD, FTP_IP (FTP_IP may also be a repository variable).
-# The FTP account is rooted at the project's folder, so server-dir is ./
+# Variable: DEPLOY_DIR, this project's folder inside the shared FTP account's folder (e.g. mane-md).
 name: Deploy
 
 on:
@@ -28,6 +28,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # One FTP account serves every project: it is rooted at the shared deploy folder
+      # (e.g. public_html/deploy). DEPLOY_DIR names this project's folder inside it.
+      - name: Resolve the deploy folder
+        id: target
+        env:
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+        run: |
+          [[ "$DEPLOY_DIR" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*/?$ ]] || { echo "Set the DEPLOY_DIR repository variable to this project's folder inside the FTP account's folder, e.g. my-project"; exit 1; }
+          echo "server_dir=${DEPLOY_DIR%/}/" >> "$GITHUB_OUTPUT"
+
       # Hostinger's FTP server presents a *.hstgr.io certificate. Reaching the server
       # under a *.hstgr.io name keeps full certificate verification on.
       - name: Map FTP host to the hstgr.io certificate
@@ -48,7 +58,7 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./
-          server-dir: ./
+          server-dir: ${{ steps.target.outputs.server_dir }}
           log-level: verbose
           exclude: |
             **/.git*
