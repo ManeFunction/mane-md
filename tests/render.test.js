@@ -185,10 +185,10 @@ test("the example renders", () => {
   }
 });
 
-test("versions agree: package.json, mane-md.js, mane-md-page.js, mane-md.css", () => {
+test("versions agree: package.json, mane-md.js, mane-md-page.js, paper.css", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.equal(ManeMD.version, pkg.version);
-  for (const file of ["mane-md.js", "mane-md-page.js", "mane-md.css"]) {
+  for (const file of ["mane-md.js", "mane-md-page.js", "paper.css"]) {
     const text = fs.readFileSync(path.join(ROOT, file), "utf8");
     assert.ok(text.includes(`Mane MarkDown v${pkg.version} `), `${file} header`);
   }

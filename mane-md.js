@@ -638,7 +638,7 @@
   }
 
   /* ——— Colors ———
-   * {name}  → var(--color-name), declared in the "Mane MarkDown palette" in mane-md.css.
+   * {name}  → var(--color-name), declared in the "Mane MarkDown palette" in paper.css.
    * {#hex}  → used as is (#rgb, #rgba, #rrggbb, #rrggbbaa).
    * The token goes at the end of the item line. Unknown names are ignored with a console warning.
    */

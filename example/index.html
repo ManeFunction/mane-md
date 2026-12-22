@@ -4,16 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mane MarkDown example</title>
-    <!-- mane-md.css is the default look. mane-style-ovrg.css, an example of a custom theme, goes
-         on top of it; the switcher turns it on and off. -->
-    <link rel="stylesheet" href="../mane-md.css" />
-    <link rel="stylesheet" href="mane-style-ovrg.css" data-theme="ovrg" disabled />
+    <!-- Three whole styles: paper.css, the default look, and two examples of custom ones,
+         terminal.css and mobile.css. Only one is on at a time; the switcher swaps them. -->
+    <link rel="stylesheet" href="../paper.css" data-theme="paper" />
+    <link rel="stylesheet" href="terminal.css" data-theme="terminal" disabled />
+    <link rel="stylesheet" href="mobile.css" data-theme="mobile" disabled />
     <script>
       // Picks the theme from ?theme=..., then from the last choice, before the page renders.
       (function () {
-        var KEY = "mane-md-example-theme";
+        var KEY = "mane-md-example-style";
         var links = document.querySelectorAll("link[data-theme]");
-        var names = ["terminal"].concat(Array.prototype.map.call(links, function (l) { return l.dataset.theme; }));
+        var names = Array.prototype.map.call(links, function (l) { return l.dataset.theme; });
         var current;
         function apply(name) {
           if (names.indexOf(name) < 0) name = names[0];
@@ -22,20 +23,21 @@
           document.querySelectorAll(".theme-switch button").forEach(function (b) {
             b.setAttribute("aria-pressed", String(b.dataset.theme === name));
           });
-          try { localStorage.setItem(KEY, name); } catch (e) {}
         }
         var saved = null;
         try { saved = localStorage.getItem(KEY); } catch (e) {}
         apply(new URLSearchParams(location.search).get("theme") || saved);
         document.addEventListener("click", function (e) {
           var b = e.target.closest(".theme-switch button");
-          if (b) apply(b.dataset.theme);
+          if (!b) return;
+          apply(b.dataset.theme);
+          try { localStorage.setItem(KEY, current); } catch (e) {}
         });
         document.addEventListener("DOMContentLoaded", function () { apply(current); });
       })();
     </script>
     <style>
-      /* The switcher uses the theme's own variables, so it fits both looks. */
+      /* The switcher uses the theme's own variables, so it fits every look. */
       .theme-switch {
         position: fixed;
         top: .75rem;
@@ -73,13 +75,18 @@
         background: var(--epic);
         color: var(--on-accent, #fff);
       }
+      /* Room for the switcher above the page header. */
+      .main-rail {
+        padding-top: 4rem;
+      }
     </style>
   </head>
   <body>
     <div class="theme-switch" role="group" aria-label="Theme">
       <span>Theme</span>
-      <button type="button" data-theme="terminal" aria-pressed="true">Terminal</button>
-      <button type="button" data-theme="ovrg" aria-pressed="false">Ovrg</button>
+      <button type="button" data-theme="paper" aria-pressed="true">Paper</button>
+      <button type="button" data-theme="terminal" aria-pressed="false">Terminal</button>
+      <button type="button" data-theme="mobile" aria-pressed="false">Mobile</button>
     </div>
     <script src="../mane-md.js" data-src="content.mane.md"></script>
   </body>

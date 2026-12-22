@@ -137,7 +137,7 @@ The music switches when the boss appears.
 `{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::side` line or a `:::tree` item.
 
 - `{#hex}` is used as is: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.
-- `{name}` uses the CSS custom property `--color-name`. `mane-md.css` declares `red`, `green`, `gold`, `cyan` and
+- `{name}` uses the CSS custom property `--color-name`. `paper.css` declares `red`, `green`, `gold`, `cyan` and
   `purple`; declare your own in your stylesheet:
 
   ```css

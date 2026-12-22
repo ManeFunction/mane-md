@@ -9,7 +9,7 @@ footer: Rendered with [Mane MarkDown](https://github.com/ManeFunction/mane-md).
 
 ## Frontmatter
 
-Optional `key: value` lines between two `---` lines at the very top of the file.
+Optional `key: value` main header lines between two `---` lines at the very top of the file.
 
 #### Source
 
@@ -275,14 +275,14 @@ A short clip with a tone. Press play to hear it.
 ## Colors
 
 `{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::side` line or a `:::tree` item sets its color.
-`mane-md.css` declares `red`, `green`, `gold`, `cyan` and `purple`; add your own as `--color-name` in your stylesheet.
+`paper.css` declares `red`, `green`, `gold`, `cyan` and `purple`; add your own as `--color-name` in your stylesheet.
 
 #### Source
 
 ```
 :::trio
 Old menu | images/problem.svg | Three taps {purple}
-New menu | images/solution.svg | One tap {#00d2ff}
+New menu | images/solution.svg | One tap {#b04a12}
 :::
 
 :::tree
@@ -298,7 +298,7 @@ New menu | images/solution.svg | One tap {#00d2ff}
 
 :::trio
 Old menu | images/problem.svg | Three taps {purple}
-New menu | images/solution.svg | One tap {#00d2ff}
+New menu | images/solution.svg | One tap {#b04a12}
 :::
 
 :::tree

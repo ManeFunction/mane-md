@@ -17,10 +17,10 @@ First public release of Mane MarkDown, taken out of my design review page into i
   nested list), `:::spoiler` (collapsed section), `:::video` (player with sound, `{loop}` option).
 - Inline syntax: `{{dim text}}`, `{name}` and `{#hex}` colors, `## {alert} Title` red alert sections.
 - Frontmatter fields `title`, `kicker`, `lede`, `meta`, `note` and `footer`.
-- `mane-md.css` with the default look, a plain terminal style: monospace text, flat panels and TUI-style borders.
-  Every color, font and size is a CSS custom property.
-- `example/mane-style-ovrg.css`, a full custom theme (a dark game UI with pixel fonts), and a theme switcher on the
-  example page.
+- `paper.css` with the default look, a newspaper: yellowish paper, big serif headlines and text in as many columns as
+  fit the width. Every color, font and size is a CSS custom property.
+- Two full custom themes, `example/terminal.css` (a plain terminal with monospace text and TUI-style borders) and
+  `example/mobile.css` (a dark game UI with pixel fonts), and a theme switcher on the example page.
 - Live preview on `localhost`: re-renders on save and keeps the scroll position. With the LivePlugin script in
   `tools/caret-sync`, the preview follows the caret in Rider and other JetBrains IDEs.
 - `ManeMD.render(markdown)` returns the HTML without a browser, for Node scripts and tests.

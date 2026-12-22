@@ -5,7 +5,7 @@ comparison rows of screenshots, screenshots next to text, trees, spoilers, alert
 readable in any editor.
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ManeFunction/mane-md@1/mane-md.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ManeFunction/mane-md@1/paper.css" />
 <script src="https://cdn.jsdelivr.net/gh/ManeFunction/mane-md@1/mane-md.js"></script>
 ```
 
@@ -37,8 +37,8 @@ Solution | images/staves-solution.png | Grow staves down from the head
 2) **Your own copy**
     - Download `mane-md-vX.Y.Z.zip` from the [GitHub Releases](https://github.com/ManeFunction/mane-md/releases) page,
       or clone the repository into your site.
-    - Put `mane-md.js`, `mane-md-page.js`, `mane-md.css` and `live-preview.js` into one folder of your site and link
-      `mane-md.js` and `mane-md.css` from your page. mane-md.js loads the other two from its own folder.
+    - Put `mane-md.js`, `mane-md-page.js`, `paper.css` and `live-preview.js` into one folder of your site and link
+      `mane-md.js` and `paper.css` from your page. mane-md.js loads the other two from its own folder.
     - Deploying the whole repository is safe on Apache hosting: its `.htaccess` blocks `.git`, the tests and the
       tools.
 
@@ -53,7 +53,7 @@ A minimal page:
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>My review</title>
-    <link rel="stylesheet" href="/mane-md/mane-md.css" />
+    <link rel="stylesheet" href="/mane-md/paper.css" />
   </head>
   <body>
     <script src="/mane-md/mane-md.js" data-src="content.mane.md"></script>
@@ -104,18 +104,23 @@ Add `data-manual` to the script tag to stop it from rendering on load, then call
 
 ## Configuration
 
-`mane-md.css` gives a plain terminal look: monospace text, flat panels and TUI-style borders, with no web fonts.
-For a different look, load your own theme after it: mane-md.css keeps the layout, the blocks and the breakpoints,
-and the theme changes only the look. [example/mane-style-ovrg.css](example/mane-style-ovrg.css) is such a theme, a
-dark game UI with pixel fonts; the switcher at the top of the [example page](example/index.html) shows both.
+`paper.css` gives a newspaper look: yellowish paper, big serif headlines and text in as many columns as fit the
+width, with no web fonts. For a different look, use a whole stylesheet of your own instead of it: copy paper.css, which
+holds the layout, the blocks and the breakpoints, and change the look. The example folder has two such styles:
 
-Every color, font and size in mane-md.css is a CSS custom property in `:root`. To change the look, load your own
-stylesheet after mane-md.css and override the ones you need:
+- [example/terminal.css](example/terminal.css): a plain terminal with monospace text and TUI-style borders.
+- [example/mobile.css](example/mobile.css): a dark game UI with pixel fonts.
+
+The switcher at the top of the [example page](example/index.html) swaps all three.
+
+Every color, font and size in paper.css is a CSS custom property in `:root`. To change the look, load your own
+stylesheet after paper.css and override the ones you need:
 
 ```css
 :root {
-  --void: #101418;            /* page background */
+  --void: #ffffff;            /* page background */
   --epic: #3a7bd5;            /* accent */
+  --column-width: 100vw;      /* one text column; the default is 21rem */
   --font-body: "Inter", sans-serif;
   --color-orange: #ff8a00;    /* enables {orange} in content */
 }
@@ -141,8 +146,8 @@ The preview can also follow the caret in Rider or another JetBrains IDE:
   [markdown-it-container](https://github.com/markdown-it/markdown-it-container) and the containers of VitePress and
   MyST. Mane MarkDown has its own blocks and needs no build step.
 - Blocks can be nested: each `:::` line closes the innermost open block.
-- The default look is a plain terminal; example/mane-style-ovrg.css shows a game-UI theme on top of it. Change
-  either with [CSS properties](#configuration).
+- The default look is a newspaper; example/terminal.css and example/mobile.css are whole styles to use in its
+  place. Change any of them with [CSS properties](#configuration).
 
 ## Author
 
