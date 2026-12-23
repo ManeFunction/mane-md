@@ -224,6 +224,26 @@ You can use **Markdown** here, with lists and {{dim}} remarks, for example to de
 - what they have to do
 :::
 
+The screenshot goes on the left by default. If you want it on the right, add `{right}` to the opening line.
+
+#### Source
+
+```
+:::side {right}
+Now | images/phone.svg {green}
+
+The same block, but the screenshot is on the right.
+:::
+```
+
+#### Result
+
+:::side {right}
+Now | images/phone.svg {green}
+
+The same block, but the screenshot is on the right.
+:::
+
 ---
 
 ## Tree

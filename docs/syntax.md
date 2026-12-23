@@ -103,6 +103,17 @@ This is a screenshot with:
 :::
 ```
 
+The screenshot goes on the left by default. If you want it on the right, add `{right}` to the opening line (`{left}` works
+too, it's just the default). On narrow screens the screenshot is always above the text.
+
+```
+:::side {right}
+Solution | images/hub.png {green}
+
+And now the text comes first.
+:::
+```
+
 ### `:::tree`: tree
 
 Takes a nested list and draws it as a tree, from top to bottom. Indent children by two spaces. If an item needs a color,

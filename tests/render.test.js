@@ -103,6 +103,13 @@ test(":::side puts the screenshot next to rendered text", () => {
   assert.ok(html.includes("<strong>bold</strong>"));
 });
 
+test(":::side {left|right} picks the screenshot's side, left by default", () => {
+  const side = (open) => render(`${open}\nNow | a.png {cyan}\n\ntext\n:::`).html;
+  assert.ok(side(":::side {right}").includes('class="shot-side is-right has-color"'));
+  assert.ok(side(":::side {left}").includes('class="shot-side has-color"'));
+  assert.equal(side(":::side {left}"), side(":::side"));
+});
+
 test(":::tree nests list items", () => {
   const { html } = render(":::tree\n- Root\n  - Child {green}\n  - Other\n:::");
   assert.equal((html.match(/class="tree-node"/g) || []).length, 3);
