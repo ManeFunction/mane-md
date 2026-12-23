@@ -1,13 +1,14 @@
 # Mane MarkDown syntax
 
-A `*.mane.md` file is an `*.md` document, that can contain custom formatting. Without Mane MarkDown it still reads as plain Markdown: the extra syntax is short and stays readable in any editor.
+A `*.mane.md` file is a regular Markdown document with some extra formatting. The extra syntax is short, so even without
+Mane MarkDown you can open the file in any editor and read it as usual.
 
-[example/content.mane.md](../example/content.mane.md) uses every feature on one page.
+If you prefer to learn from examples, [example/content.mane.md](../example/content.mane.md) uses every feature on one page.
 
 ## Frontmatter
 
-Optional `key: value` lines between two `---` lines at the very top of the file. One line per field; quotes around the
-value are dropped.
+This is the header of the document: `key: value` lines between two `---` lines at the very top of the file. It's
+optional, and so is every field. Each field takes one line, and quotes around the value are dropped.
 
 ```
 ---
@@ -22,67 +23,79 @@ footer: Built with **Mane MarkDown**.
 
 | Field | Where it shows |
 |---|---|
-| `title` | page heading, sidebar title and browser tab. Without it: the page's `<title>`. |
+| `title` | page heading, sidebar title and browser tab. Without it, the page's `<title>` is used. |
 | `kicker` | small caps line above the sidebar title |
 | `lede` | intro paragraph under the heading |
 | `meta` | badge above the heading |
-| `note` | note under the table of contents; inline Markdown works |
-| `footer` | page footer; inline Markdown works |
+| `note` | note under the table of contents, inline Markdown works here |
+| `footer` | page footer, inline Markdown works here too |
 
 ## Headings
 
-- `#` headings are not shown: the page heading comes from `title`.
-- `##` and `###` headings go to the table of contents and get an `id` for links (`## Who am I?` → `#who-am-i`).
-- `####` and lower are plain headings.
+- `#` headings are not shown, because the page already takes its heading from `title`.
+- `##` and `###` headings go to the table of contents and get an `id`, so you can link to them (`## Who am I?` becomes
+  `#who-am-i`).
+- `####` and lower are just plain headings.
 
 ### Alert sections
 
-`{alert}` at the start of a `##` or `###` heading turns the section red:
+If a section is really important, add `{alert}` at the start of its `##` or `###` heading, and the whole section will turn
+red:
 
 ```
 ## {alert} Disclaimer
-I am not affiliated with this guys.
+I am not affiliated with these guys.
 ```
 
-A `##` alert runs to the next `##` heading or `---` line. A `###` alert also ends at the next `###` heading.
+A `##` alert goes on until the next `##` heading or a `---` line. A `###` alert also ends at the next `###` heading.
 
 ## Dim text
 
-Double braces dim a remark: `Please wait{{, unless not :)}}`. They work in text and in the Markdown inside
-blocks (`:::side`, `:::spoiler`, `:::video` bodies, `:::tree` items), but not across lines and not in `:::trio`
-lines.
+Put a side remark in double braces, and it will be dimmed: `Please wait{{, unless not :)}}`. It works in regular text and
+in the Markdown inside blocks (`:::side`, `:::spoiler` and `:::video` bodies, `:::tree` items), **but** not across lines
+and not in `:::trio` lines.
 
 ## Images and videos
 
-`![alt](path "title")` makes a figure with a caption (the title, else the alt text) that opens in a lightbox.
-A path that ends in `.mp4`, `.webm`, `.ogg` or `.mov` makes a muted looping video instead: it plays while on screen,
-and a click pauses it.
+The usual `![alt](path "title")` gives you a figure with a caption, taken from the title (or from the alt text, if there
+is no title). Click on it to open the lightbox.
+
+There is no special syntax for looping videos, just use a path that ends in `.mp4`, `.webm`, `.ogg` or `.mov`, and you
+will get a muted looping video instead of an image. It plays only while it's on the screen, and you can click on it to
+pause. If you need sound, use [`:::video`](#video-video-with-sound).
 
 ## Blocks
 
-A block starts with a line `:::name` and ends with a line `:::`. Blocks can be nested, for example a `:::trio`
-inside a `:::spoiler`: each `:::` line closes the innermost open block. A block that is never closed, or whose
-first line doesn't fit, stays as plain text.
+A block starts with a `:::name` line and ends with a `:::` line. You can put blocks inside other blocks, for example
+a `:::trio` in a `:::spoiler`, and each `:::` line closes the innermost open one.
+
+If your block shows up as plain text, it means that it was never closed or its first line doesn't fit the format.
 
 ### `:::trio`: comparison row
 
-One to four screenshots in a row. One line per item: `Label | path | description`; the description is optional.
+It's called trio, but you can actually put from one to four screenshots in a row. Every item is one line,
+`Label | path | description`, and the description is optional.
 
 ```
 :::trio
 Setup | images/feature-setup.png | This is the feature
-Problem | images/feature-problem.png | It works bad
+Problem | images/feature-problem.png | It works badly
 Solution | images/feature-solution.png | Make it good
 :::
 ```
 
-Labels color themselves: one that starts with *setup, before, context, start* is gold; *now, current, today, problem,
-bad* (or contains *now*) is red; *should, goal, better, ideal, fixed, good, solution* (or contains *should*) is green. Add
-a [color](#colors) at the end of the line to choose one yourself. Videos work here too.
+Labels are colored automatically, by their words:
+
+- **gold**, if the label starts with *setup, before, context, start*
+- **red**, if it starts with *now, current, today, problem, bad* (or just contains *now*)
+- **green**, if it starts with *should, goal, better, ideal, fixed, good, solution* (or just contains *should*)
+
+If that's not what you want, add a [color](#colors) at the end of the line. Videos work here too.
 
 ### `:::side`: screenshot next to text
 
-For tall (phone) screenshots. The first line is `Label | path`, the rest is Markdown.
+This one is for tall screenshots (from a phone, basically). The first line is `Label | path`, and everything after it is
+regular Markdown.
 
 ```
 :::side
@@ -90,14 +103,15 @@ Problem | images/hub.png {red}
 
 This is a screenshot with:
 - something
-- menues
+- menus
 - content
 :::
 ```
 
 ### `:::tree`: tree
 
-A nested list drawn as a tree, top to bottom. Indent children by two spaces. A color goes at the end of an item.
+Takes a nested list and draws it as a tree, from top to bottom. Indent children by two spaces. If an item needs a color,
+put it at the end.
 
 ```
 :::tree
@@ -110,8 +124,8 @@ A nested list drawn as a tree, top to bottom. Indent children by two spaces. A c
 
 ### `:::spoiler`: collapsed section
 
-Collapsed until clicked. The title goes on the opening line, or on the first line inside; without one it is
-"Details".
+Hides its content until somebody clicks on it. Write the title on the opening line or on the first line inside, or it
+will be just "Details".
 
 ```
 :::spoiler Full list of items
@@ -121,8 +135,8 @@ Collapsed until clicked. The title goes on the opening line, or on the first lin
 
 ### `:::video`: video with sound
 
-A player with controls and sound, which doesn't start by itself. The first line is `Title | path`; the rest is an
-optional description. `{loop}` on the opening line replays it when it ends.
+A player with controls and sound, and it never starts by itself. The first line is `Title | path`, and the rest is
+a description, which is optional. Add `{loop}` to the opening line if you want the video to start again when it ends.
 
 ```
 :::video {loop}
@@ -134,19 +148,19 @@ The music switches when the boss appears.
 
 ## Colors
 
-`{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::side` line or a `:::tree` item.
+You can add `{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::side` line or a `:::tree` item.
 
 - `{#hex}` is used as is: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.
-- `{name}` uses the CSS custom property `--color-name`. `paper.css` declares `red`, `green`, `gold`, `cyan` and
-  `purple`; declare your own in your stylesheet:
+- `{name}` takes the CSS custom property `--color-name`. `paper.css` already has `red`, `green`, `gold`, `cyan` and
+  `purple`, and if that's not enough, add your own in your stylesheet:
 
   ```css
   :root { --color-orange: #ff8a00; }
   ```
 
-  An unknown name is ignored, with a warning in the browser console.
+  An unknown name is ignored, but you will see a warning in the browser console.
 
 ## Code
 
 Nothing inside `inline code` or fenced code blocks is processed, so you can write about Mane MarkDown in Mane
-MarkDown: `` `:::trio` `` stays as typed.
+MarkDown, and `` `:::trio` `` stays as typed.

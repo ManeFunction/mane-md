@@ -1,15 +1,16 @@
 ---
 title: Mane MarkDown example
 kicker: Example
-lede: Every feature of the format, one section each. Every section shows the source you write in a .mane.md file, then the result as it renders on the page.
+lede: All the features of the format on one page, one section for each. First you see the source, exactly as you write it in a .mane.md file, and then what it looks like on the page.
 meta: Mane MarkDown · example page
-note: Each `##` section is one feature. Jump between them here.
+note: Every `##` section is one feature, so just jump to the one you need.
 footer: Rendered with [Mane MarkDown](https://github.com/ManeFunction/mane-md).
 ---
 
 ## Frontmatter
 
-Optional `key: value` main header lines between two `---` lines at the very top of the file.
+This is the main header of the document: `key: value` lines between two `---` lines at the very top of the file. It's
+optional.
 
 #### Source
 
@@ -17,49 +18,46 @@ Optional `key: value` main header lines between two `---` lines at the very top 
 ---
 title: Mane MarkDown example
 kicker: Example
-lede: Every feature of the format, one section each. Every section shows the source you write in a .mane.md file, then the result as it renders on the page.
+lede: All the features of the format on one page, one section for each. First you see the source, exactly as you write it in a .mane.md file, and then what it looks like on the page.
 meta: Mane MarkDown · example page
-note: Each `##` section is one feature. Jump between them here.
+note: Every `##` section is one feature, so just jump to the one you need.
 footer: Rendered with [Mane MarkDown](https://github.com/ManeFunction/mane-md).
 ---
 ```
 
 #### Result
 
-The frontmatter renders once per page, so this is the header of this very page: `title` is the page heading and the
-sidebar title, `kicker` is the small line above the sidebar title, `lede` is the intro under the heading, `meta` is
-the badge above it, `note` sits under the table of contents and `footer` is at the bottom of the page.
+The frontmatter renders only once per page, so look at the very top of the page to see it. The footer is at the very bottom.
 
 ---
 
 ## Headings and contents
 
-`#` headings are hidden: the page heading comes from `title`. `##` and `###` headings go to the table of contents and
-get an `id` for links. `####` and lower are plain headings.
+`#` headings are hidden, because the page already takes its heading from `title`. Use `##` as a section header and `###` as a sub-header. `##` and `###` go to the table of contents and get an `id`, so you can link to them. `####` and lower are just plain headings.
 
 #### Source
 
 ```
 ### A subsection
-Shows up in the table of contents under its `##` section.
+This one is in the table of contents, under its `##` section.
 
 #### A plain heading
-Stays out of the table of contents.
+And this one is not.
 ```
 
 #### Result
 
 ### A subsection
-Shows up in the table of contents under its `##` section.
+This one is in the table of contents, under its `##` section.
 
 #### A plain heading
-Stays out of the table of contents.
+And this one is not.
 
 ---
 
 ## Plain Markdown
 
-Everything from GitHub-flavored Markdown works.
+First of all, it's still Markdown, so everything from GitHub-flavored Markdown works here as usual.
 
 #### Source
 
@@ -68,12 +66,15 @@ Everything from GitHub-flavored Markdown works.
 
 | Block | What it shows |
 |---|---|
-| `:::trio` | 1–4 screenshots in a row |
-| `:::side` | a tall screenshot next to text |
+| `:::trio` | from 1 to 4 screenshots in a row |
+| `:::side` | a tall screenshot with text next to it |
 
 - lists
-  - nested lists
-1. numbered lists
+  - nested
+  - items
+- items
+1. numbered
+1. lists
 ```
 
 #### Result
@@ -82,75 +83,107 @@ Everything from GitHub-flavored Markdown works.
 
 | Block | What it shows |
 |---|---|
-| `:::trio` | 1–4 screenshots in a row |
-| `:::side` | a tall screenshot next to text |
+| `:::trio` | from 1 to 4 screenshots in a row |
+| `:::side` | a tall screenshot with text next to it |
 
 - lists
-  - nested lists
-1. numbered lists
+  - nested
+  - items
+- items
+1. numbered
+1. lists
 
 ---
 
 ## Dim text
 
-Double braces dim a side remark. They work in text and inside blocks, but not across lines.
+Put a side remark in double braces, and it will be dimmed. It works in regular text and inside blocks, **but** not
+across lines, so open and close the braces on the same line.
 
 #### Source
 
 ```
-Please wait{{, unless you are in a hurry}}.
+Please wait{{, unless you are in a hurry, of course}}.
 ```
 
 #### Result
 
-Please wait{{, unless you are in a hurry}}.
+Please wait{{, unless you are in a hurry, of course}}.
 
 ---
 
 ## Images
 
-`![alt](path "title")` makes a figure with a caption (the title, else the alt text). Click it to open the lightbox.
+The usual `![alt](path "title")` gives you a figure with a caption, taken from the title (or from the alt text, if there
+is no title). Click on the image to open it in the lightbox.
 
 #### Source
 
 ```
-![A plain image gets a caption and opens in a lightbox](images/setup.svg)
+![Just an image, but with a caption and a lightbox](images/setup.svg)
 ```
 
 #### Result
 
-![A plain image gets a caption and opens in a lightbox](images/setup.svg)
+![Just an image, but with a caption and a lightbox](images/setup.svg)
 
 ---
 
 ## Looping videos
 
-The same image syntax with a `.mp4`, `.webm`, `.ogg` or `.mov` path makes a muted looping video. It plays while on
-screen; a click pauses it.
+There is no special syntax for these, just use the image one with a path to an `.mp4`, `.webm`, `.ogg` or `.mov` file, and
+you will get a muted looping video. It plays only while it's on the screen, and you can click on it to pause.
 
 #### Source
 
 ```
-![A muted video that loops](videos/demo.mp4)
+![A muted video, looping while you look at it](videos/demo.mp4)
 ```
 
 #### Result
 
-![A muted video that loops](videos/demo.mp4)
+![A muted video, looping while you look at it](videos/demo.mp4)
+
+---
+
+## Video with sound
+
+If you need sound, use `:::video`. It's a player with controls, and it never starts by itself. The first line is
+`Title | path`, and the rest is a description, which is optional. Add `{loop}` to the opening line if you want the video to
+start again when it ends.
+
+#### Source
+
+```
+:::video {loop}
+Sample video | videos/demo.mp4
+
+Just a short clip with music, press play to hear it.
+:::
+```
+
+#### Result
+
+:::video {loop}
+Sample video | videos/demo.mp4
+
+Just a short clip with music, press play to hear it.
+:::
 
 ---
 
 ## Comparison row
 
-`:::trio` puts one to four screenshots in a row, one line per item: `Label | path | description`. Labels that start
-with Setup, Problem or Solution (and similar words) get gold, red and green.
+`:::trio` puts screenshots in a row, and yes, it's called trio, but you can actually use from one to four of them. Every
+item is one line: `Label | path | description`. Labels are colored automatically: the ones that start with Setup, Problem
+or Solution (or similar words) become gold, red and green.
 
 #### Source
 
 ```
 :::trio
-Setup | images/setup.svg | How the scene starts
-Problem | images/problem.svg | What goes wrong now
+Setup | images/setup.svg | How it all starts
+Problem | images/problem.svg | What is wrong with it for now
 Solution | images/solution.svg | How it should work
 :::
 ```
@@ -158,8 +191,8 @@ Solution | images/solution.svg | How it should work
 #### Result
 
 :::trio
-Setup | images/setup.svg | How the scene starts
-Problem | images/problem.svg | What goes wrong now
+Setup | images/setup.svg | How it all starts
+Problem | images/problem.svg | What is wrong with it for now
 Solution | images/solution.svg | How it should work
 :::
 
@@ -167,7 +200,8 @@ Solution | images/solution.svg | How it should work
 
 ## Side shot
 
-`:::side` puts a tall (phone) screenshot next to text. The first line is `Label | path`, the rest is Markdown.
+`:::side` is for tall screenshots (from a phone, basically), it puts them next to the text. The first line is
+`Label | path`, and everything after it is regular Markdown.
 
 #### Source
 
@@ -175,7 +209,7 @@ Solution | images/solution.svg | How it should work
 :::side
 Now | images/phone.svg
 
-The text next to a tall screenshot can hold **Markdown**, lists and {{dim}} remarks:
+You can use **Markdown** here, with lists and {{dim}} remarks, for example to describe:
 - what the player sees
 - what they have to do
 :::
@@ -186,7 +220,7 @@ The text next to a tall screenshot can hold **Markdown**, lists and {{dim}} rema
 :::side
 Now | images/phone.svg
 
-The text next to a tall screenshot can hold **Markdown**, lists and {{dim}} remarks:
+You can use **Markdown** here, with lists and {{dim}} remarks, for example to describe:
 - what the player sees
 - what they have to do
 :::
@@ -195,7 +229,8 @@ The text next to a tall screenshot can hold **Markdown**, lists and {{dim}} rema
 
 ## Tree
 
-`:::tree` draws a nested list as a tree, top to bottom. Indent children by two spaces.
+`:::tree` takes a nested list and draws it as a tree, from top to bottom. The only thing to remember is to indent children
+by two spaces.
 
 #### Source
 
@@ -225,13 +260,14 @@ The text next to a tall screenshot can hold **Markdown**, lists and {{dim}} rema
 
 ## Spoiler
 
-`:::spoiler` is collapsed until clicked. The title goes on the opening line; without one it is "Details".
+`:::spoiler` hides its content until somebody clicks on it. Write the title right on the opening line, or it will be just
+"Details".
 
 #### Source
 
 ```
-:::spoiler Long details, collapsed by default
-The inside is ordinary Markdown:
+:::spoiler A bunch of details that not everybody needs
+Inside it's just regular Markdown, so you can use:
 - **lists**, tables and `code`
 - images and {{dim}} remarks
 :::
@@ -239,50 +275,26 @@ The inside is ordinary Markdown:
 
 #### Result
 
-:::spoiler Long details, collapsed by default
-The inside is ordinary Markdown:
+:::spoiler A bunch of details that not everybody needs
+Inside it's just regular Markdown, so you can use:
 - **lists**, tables and `code`
 - images and {{dim}} remarks
-:::
-
----
-
-## Video with sound
-
-`:::video` makes a player with controls and sound that doesn't start by itself. The first line is `Title | path`, the
-rest is an optional description. `{loop}` on the opening line replays it when it ends.
-
-#### Source
-
-```
-:::video {loop}
-Test signal | videos/demo.mp4
-
-A short clip with a tone. Press play to hear it.
-:::
-```
-
-#### Result
-
-:::video {loop}
-Test signal | videos/demo.mp4
-
-A short clip with a tone. Press play to hear it.
 :::
 
 ---
 
 ## Colors
 
-`{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::side` line or a `:::tree` item sets its color.
-`paper.css` declares `red`, `green`, `gold`, `cyan` and `purple`; add your own as `--color-name` in your stylesheet.
+You can also set the color yourself: add `{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::side` line or
+a `:::tree` item. `paper.css` already has `red`, `green`, `gold`, `cyan` and `purple`, and if that's not enough, add your
+own as `--color-name` in your stylesheet.
 
 #### Source
 
 ```
 :::trio
-Old menu | images/problem.svg | Three taps {purple}
-New menu | images/solution.svg | One tap {#b04a12}
+Old menu | images/problem.svg | Three taps to get there {purple}
+New menu | images/solution.svg | Only one tap {#b04a12}
 :::
 
 :::tree
@@ -297,8 +309,8 @@ New menu | images/solution.svg | One tap {#b04a12}
 #### Result
 
 :::trio
-Old menu | images/problem.svg | Three taps {purple}
-New menu | images/solution.svg | One tap {#b04a12}
+Old menu | images/problem.svg | Three taps to get there {purple}
+New menu | images/solution.svg | Only one tap {#b04a12}
 :::
 
 :::tree
@@ -313,7 +325,8 @@ New menu | images/solution.svg | One tap {#b04a12}
 
 ## Nested blocks
 
-Blocks can go inside other blocks: each `:::` line closes the innermost open block.
+You can put blocks inside other blocks, for example hide a `:::trio` in a `:::spoiler`. Every `:::` line closes the
+innermost open block, so count them :)
 
 #### Source
 
@@ -340,7 +353,7 @@ Fixed | images/solution.svg | The new flow
 ## Code stays literal
 
 Nothing inside inline code or fenced code blocks is processed, so you can write about Mane MarkDown in Mane MarkDown.
-This whole page relies on it.
+And that's exactly what I'm doing here, this whole page relies on it.
 
 #### Source
 
@@ -368,23 +381,24 @@ Inline: `{{not dimmed}}` and `:::trio`.
 
 ## Alert sections
 
-`{alert}` at the start of a `##` or `###` heading turns the section red. A `##` alert runs to the next `##` heading
-or a `---` line; a `###` alert also ends at the next `###` heading.
+If a section is really important, add `{alert}` at the start of its `##` or `###` heading, and the whole section will turn
+red. A `##` alert goes on until the next `##` heading or a `---` line, and a `###` alert also ends at the next `###`
+heading.
 
 #### Source
 
 ```
 ### {alert} Small alert
-This section is red.
+This section is red, so it's pretty hard to miss.
 
 ### Back to normal
-This section is not.
+And this one is just a regular section again.
 ```
 
 #### Result
 
 ### {alert} Small alert
-This section is red.
+This section is red, so it's pretty hard to miss.
 
 ### Back to normal
-This section is not.
+And this one is just a regular section again.
