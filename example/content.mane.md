@@ -3,7 +3,7 @@ title: Mane MarkDown example
 kicker: Example
 lede: All the features of the format on one page, one section for each. First you see the source, exactly as you write it in a .mane.md file, and then what it looks like on the page.
 meta: Mane MarkDown · example page
-note: Every `##` section is one feature, so just jump to the one you need.
+note: Every section is one feature, so just jump to the one you need.
 footer: Rendered with [Mane MarkDown](https://github.com/ManeFunction/mane-md).
 ---
 
@@ -406,7 +406,7 @@ section will turn red. It goes on until the next heading of the same or a higher
 #### Source
 
 ```
-### {alert} Small alert
+### {alert} Alert section
 This section is red, so it's pretty hard to miss.
 
 ### Back to normal
@@ -418,7 +418,7 @@ That's a small {alert} block within the normal section
 
 #### Result
 
-### {alert} Small alert
+### {alert} Alert section
 This section is red, so it's pretty hard to miss.
 
 ### Back to normal
