@@ -61,6 +61,15 @@ test("{alert} marks the heading", () => {
   assert.match(html, /<h2 id="disclaimer" class="is-alert">Disclaimer<\/h2>/);
 });
 
+test("{alert} works on #### and lower, which stay out of the outline", () => {
+  for (const level of [4, 5, 6]) {
+    const { html, outline } = render(`${"#".repeat(level)} {alert} Risk\ntext`);
+    assert.ok(html.includes(`<h${level} class="is-alert">Risk</h${level}>`), html);
+    assert.deepEqual(outline, []);
+  }
+  assert.ok(render("#### Plain").html.includes("<h4>Plain</h4>"));
+});
+
 test("{{dim}} text becomes a dim span", () => {
   assert.match(render("a {{quiet}} b").html, /<span class="dim">quiet<\/span>/);
 });

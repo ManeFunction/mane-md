@@ -380,9 +380,8 @@ Inline: `{{not dimmed}}` and `:::row`.
 
 ## Alert sections
 
-If a section is really important, add `{alert}` at the start of its `##` or `###` heading, and the whole section will turn
-red. A `##` alert goes on until the next `##` heading or a `---` line, and a `###` alert also ends at the next `###`
-heading.
+If a section is really important, add `{alert}` at the start of its heading (any level from `##` down), and the whole
+section will turn red. It goes on until the next heading of the same or a higher level, or a `---` line.
 
 #### Source
 
@@ -392,6 +391,9 @@ This section is red, so it's pretty hard to miss.
 
 ### Back to normal
 And this one is just a regular section again.
+
+#### {alert} Small alert
+That's a small {alert} block within the normal section
 ```
 
 #### Result
@@ -401,3 +403,6 @@ This section is red, so it's pretty hard to miss.
 
 ### Back to normal
 And this one is just a regular section again.
+
+#### {alert} Small alert
+That's a small `{alert}` block within the normal section

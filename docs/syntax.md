@@ -35,19 +35,20 @@ footer: Built with **Mane MarkDown**.
 - `#` headings are not shown, because the page already takes its heading from `title`.
 - `##` and `###` headings go to the table of contents and get an `id`, so you can link to them (`## Who am I?` becomes
   `#who-am-i`).
-- `####` and lower are just plain headings.
+- `####` and lower are just plain headings: no `id`, and they are not in the table of contents.
 
 ### Alert sections
 
-If a section is really important, add `{alert}` at the start of its `##` or `###` heading, and the whole section will turn
-red:
+If a section is really important, add `{alert}` at the start of its heading (any level from `##` down), and the whole
+section will turn red:
 
 ```
 ## {alert} Disclaimer
 I am not affiliated with these guys.
 ```
 
-A `##` alert goes on until the next `##` heading or a `---` line. A `###` alert also ends at the next `###` heading.
+An alert goes on until the next heading of the same or a higher level, or a `---` line. So a `####` alert ends at the next
+`####`, `###` or `##`.
 
 ## Dim text
 
