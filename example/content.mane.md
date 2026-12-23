@@ -174,25 +174,25 @@ Just a short clip with music, press play to hear it.
 
 ## Comparison row
 
-`:::row` puts from one to four screenshots in a row. Every item is one line: `Label | path | description`. Labels are
-colored automatically: the ones that start with Setup, Problem or Solution (or similar words) become gold, red and green.
+`:::row` puts from one to four screenshots in a row. Every item is one line: `Label | path | description`. If an
+item needs a color, put it at the end of the line, like `{red}` (more about it in [Colors](#colors)).
 
 #### Source
 
 ```
 :::row
-Setup | images/setup.svg | How it all starts
-Problem | images/problem.svg | What is wrong with it for now
-Solution | images/solution.svg | How it should work
+Setup | images/setup.svg | How it all starts {gold}
+Problem | images/problem.svg | What is wrong with it for now {red}
+Solution | images/solution.svg | How it should work {green}
 :::
 ```
 
 #### Result
 
 :::row
-Setup | images/setup.svg | How it all starts
-Problem | images/problem.svg | What is wrong with it for now
-Solution | images/solution.svg | How it should work
+Setup | images/setup.svg | How it all starts {gold}
+Problem | images/problem.svg | What is wrong with it for now {red}
+Solution | images/solution.svg | How it should work {green}
 :::
 
 ---
@@ -206,7 +206,7 @@ Solution | images/solution.svg | How it should work
 
 ```
 :::side
-Now | images/phone.svg
+Now | images/phone.svg {red}
 
 You can use **Markdown** here, with lists and {{dim}} remarks, for example to describe:
 - what the player sees
@@ -217,7 +217,7 @@ You can use **Markdown** here, with lists and {{dim}} remarks, for example to de
 #### Result
 
 :::side
-Now | images/phone.svg
+Now | images/phone.svg {red}
 
 You can use **Markdown** here, with lists and {{dim}} remarks, for example to describe:
 - what the player sees
@@ -284,9 +284,9 @@ Inside it's just regular Markdown, so you can use:
 
 ## Colors
 
-You can also set the color yourself: add `{name}` or `{#hex}` at the end of a `:::row` line, the first `:::side` line or
-a `:::tree` item. `paper.css` already has `red`, `green`, `gold`, `cyan` and `purple`, and if that's not enough, add your
-own as `--color-name` in your stylesheet.
+Nothing is colored by default. To set a color, add `{name}` or `{#hex}` at the end of a `:::row` line, the first
+`:::side` line or a `:::tree` item. `paper.css` already has `red`, `green`, `gold`, `cyan` and `purple`, and if that's
+not enough, add your own as `--color-name` in your stylesheet.
 
 #### Source
 
@@ -332,8 +332,8 @@ innermost open block, so count them :)
 ```
 :::spoiler Before and after
 :::row
-Before | images/setup.svg | The old flow
-Fixed | images/solution.svg | The new flow
+Before | images/setup.svg | The old flow {gold}
+Fixed | images/solution.svg | The new flow {green}
 :::
 :::
 ```
@@ -342,8 +342,8 @@ Fixed | images/solution.svg | The new flow
 
 :::spoiler Before and after
 :::row
-Before | images/setup.svg | The old flow
-Fixed | images/solution.svg | The new flow
+Before | images/setup.svg | The old flow {gold}
+Fixed | images/solution.svg | The new flow {green}
 :::
 :::
 

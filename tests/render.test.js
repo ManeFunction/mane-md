@@ -82,11 +82,11 @@ test("Mane MarkDown inside code stays literal", () => {
   assert.ok(html.includes(":::tree\n- a\n:::"));
 });
 
-test(":::row builds a row with inferred and explicit colors", () => {
-  const { html } = render(":::row\nSetup | a.png | one\nProblem | b.png | two\nFix | c.mp4 | three {#abc}\n:::");
+test(":::row builds a row, colored only by explicit {color} tokens", () => {
+  const { html } = render(":::row\nSetup | a.png | one {gold}\nProblem | b.png | two\nFix | c.mp4 | three {#abc}\n:::");
   assert.match(html, /<div class="shot-row" data-cols="3">/);
   assert.ok(html.includes("--item-color: var(--color-gold)"));
-  assert.ok(html.includes("--item-color: var(--color-red)"));
+  assert.equal(html.match(/has-color/g).length, 2);
   assert.ok(html.includes("--item-color: #abc"));
   assert.match(html, /<video class="shot-video" src="c.mp4"/);
   assert.ok(html.includes('<span class="shot-row-desc">two</span>'));

@@ -79,19 +79,13 @@ description is optional.
 
 ```
 :::row
-Setup | images/feature-setup.png | This is the feature
-Problem | images/feature-problem.png | It works badly
-Solution | images/feature-solution.png | Make it good
+Setup | images/feature-setup.png | This is the feature {gold}
+Problem | images/feature-problem.png | It works badly {red}
+Solution | images/feature-solution.png | Make it good {green}
 :::
 ```
 
-Labels are colored automatically, by their words:
-
-- **gold**, if the label starts with *setup, before, context, start*
-- **red**, if it starts with *now, current, today, problem, bad* (or just contains *now*)
-- **green**, if it starts with *should, goal, better, ideal, fixed, good, solution* (or just contains *should*)
-
-If that's not what you want, add a [color](#colors) at the end of the line. Videos work here too.
+Items have no color by default, so if you need one, add a [color](#colors) at the end of the line. Videos work here too.
 
 ### `:::side`: screenshot next to text
 
