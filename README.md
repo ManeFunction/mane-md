@@ -17,7 +17,7 @@ step**, the browser converts the file every time the page opens.
 This is what a comparison row looks like in the file:
 
 ```
-:::trio
+:::row
 Setup | images/staves-setup.png | Two staves are ready to be merged
 Problem | images/staves-problem.png | The staff grows from the bottom
 Solution | images/staves-solution.png | Grow staves down from the head

@@ -66,7 +66,7 @@ First of all, it's still Markdown, so everything from GitHub-flavored Markdown w
 
 | Block | What it shows |
 |---|---|
-| `:::trio` | from 1 to 4 screenshots in a row |
+| `:::row` | from 1 to 4 screenshots in a row |
 | `:::side` | a tall screenshot with text next to it |
 
 - lists
@@ -83,7 +83,7 @@ First of all, it's still Markdown, so everything from GitHub-flavored Markdown w
 
 | Block | What it shows |
 |---|---|
-| `:::trio` | from 1 to 4 screenshots in a row |
+| `:::row` | from 1 to 4 screenshots in a row |
 | `:::side` | a tall screenshot with text next to it |
 
 - lists
@@ -174,14 +174,13 @@ Just a short clip with music, press play to hear it.
 
 ## Comparison row
 
-`:::trio` puts screenshots in a row, and yes, it's called trio, but you can actually use from one to four of them. Every
-item is one line: `Label | path | description`. Labels are colored automatically: the ones that start with Setup, Problem
-or Solution (or similar words) become gold, red and green.
+`:::row` puts from one to four screenshots in a row. Every item is one line: `Label | path | description`. Labels are
+colored automatically: the ones that start with Setup, Problem or Solution (or similar words) become gold, red and green.
 
 #### Source
 
 ```
-:::trio
+:::row
 Setup | images/setup.svg | How it all starts
 Problem | images/problem.svg | What is wrong with it for now
 Solution | images/solution.svg | How it should work
@@ -190,7 +189,7 @@ Solution | images/solution.svg | How it should work
 
 #### Result
 
-:::trio
+:::row
 Setup | images/setup.svg | How it all starts
 Problem | images/problem.svg | What is wrong with it for now
 Solution | images/solution.svg | How it should work
@@ -285,14 +284,14 @@ Inside it's just regular Markdown, so you can use:
 
 ## Colors
 
-You can also set the color yourself: add `{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::side` line or
+You can also set the color yourself: add `{name}` or `{#hex}` at the end of a `:::row` line, the first `:::side` line or
 a `:::tree` item. `paper.css` already has `red`, `green`, `gold`, `cyan` and `purple`, and if that's not enough, add your
 own as `--color-name` in your stylesheet.
 
 #### Source
 
 ```
-:::trio
+:::row
 Old menu | images/problem.svg | Three taps to get there {purple}
 New menu | images/solution.svg | Only one tap {#b04a12}
 :::
@@ -308,7 +307,7 @@ New menu | images/solution.svg | Only one tap {#b04a12}
 
 #### Result
 
-:::trio
+:::row
 Old menu | images/problem.svg | Three taps to get there {purple}
 New menu | images/solution.svg | Only one tap {#b04a12}
 :::
@@ -325,14 +324,14 @@ New menu | images/solution.svg | Only one tap {#b04a12}
 
 ## Nested blocks
 
-You can put blocks inside other blocks, for example hide a `:::trio` in a `:::spoiler`. Every `:::` line closes the
+You can put blocks inside other blocks, for example hide a `:::row` in a `:::spoiler`. Every `:::` line closes the
 innermost open block, so count them :)
 
 #### Source
 
 ```
 :::spoiler Before and after
-:::trio
+:::row
 Before | images/setup.svg | The old flow
 Fixed | images/solution.svg | The new flow
 :::
@@ -342,7 +341,7 @@ Fixed | images/solution.svg | The new flow
 #### Result
 
 :::spoiler Before and after
-:::trio
+:::row
 Before | images/setup.svg | The old flow
 Fixed | images/solution.svg | The new flow
 :::
@@ -358,7 +357,7 @@ And that's exactly what I'm doing here, this whole page relies on it.
 #### Source
 
 ````
-Inline: `{{not dimmed}}` and `:::trio`.
+Inline: `{{not dimmed}}` and `:::row`.
 
 ```
 :::tree
@@ -369,7 +368,7 @@ Inline: `{{not dimmed}}` and `:::trio`.
 
 #### Result
 
-Inline: `{{not dimmed}}` and `:::trio`.
+Inline: `{{not dimmed}}` and `:::row`.
 
 ```
 :::tree

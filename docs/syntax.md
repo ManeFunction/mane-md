@@ -53,7 +53,7 @@ A `##` alert goes on until the next `##` heading or a `---` line. A `###` alert 
 
 Put a side remark in double braces, and it will be dimmed: `Please wait{{, unless not :)}}`. It works in regular text and
 in the Markdown inside blocks (`:::side`, `:::spoiler` and `:::video` bodies, `:::tree` items), **but** not across lines
-and not in `:::trio` lines.
+and not in `:::row` lines.
 
 ## Images and videos
 
@@ -67,17 +67,17 @@ pause. If you need sound, use [`:::video`](#video-video-with-sound).
 ## Blocks
 
 A block starts with a `:::name` line and ends with a `:::` line. You can put blocks inside other blocks, for example
-a `:::trio` in a `:::spoiler`, and each `:::` line closes the innermost open one.
+a `:::row` in a `:::spoiler`, and each `:::` line closes the innermost open one.
 
 If your block shows up as plain text, it means that it was never closed or its first line doesn't fit the format.
 
-### `:::trio`: comparison row
+### `:::row`: comparison row
 
-It's called trio, but you can actually put from one to four screenshots in a row. Every item is one line,
-`Label | path | description`, and the description is optional.
+You can put from one to four screenshots in a row. Every item is one line, `Label | path | description`, and the
+description is optional.
 
 ```
-:::trio
+:::row
 Setup | images/feature-setup.png | This is the feature
 Problem | images/feature-problem.png | It works badly
 Solution | images/feature-solution.png | Make it good
@@ -148,7 +148,7 @@ The music switches when the boss appears.
 
 ## Colors
 
-You can add `{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::side` line or a `:::tree` item.
+You can add `{name}` or `{#hex}` at the end of a `:::row` line, the first `:::side` line or a `:::tree` item.
 
 - `{#hex}` is used as is: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.
 - `{name}` takes the CSS custom property `--color-name`. `paper.css` already has `red`, `green`, `gold`, `cyan` and
@@ -163,4 +163,4 @@ You can add `{name}` or `{#hex}` at the end of a `:::trio` line, the first `:::s
 ## Code
 
 Nothing inside `inline code` or fenced code blocks is processed, so you can write about Mane MarkDown in Mane
-MarkDown, and `` `:::trio` `` stays as typed.
+MarkDown, and `` `:::row` `` stays as typed.

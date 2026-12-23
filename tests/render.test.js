@@ -66,25 +66,25 @@ test("{{dim}} text becomes a dim span", () => {
 });
 
 test("Mane MarkDown inside code stays literal", () => {
-  const { html } = render("`{{x}}` and `:::trio`\n\n```\n:::tree\n- a\n:::\n```");
+  const { html } = render("`{{x}}` and `:::row`\n\n```\n:::tree\n- a\n:::\n```");
   assert.ok(html.includes("<code>{{x}}</code>"));
-  assert.ok(html.includes("<code>:::trio</code>"));
+  assert.ok(html.includes("<code>:::row</code>"));
   assert.ok(!html.includes("tree-view"));
   assert.ok(html.includes(":::tree\n- a\n:::"));
 });
 
-test(":::trio builds a row with inferred and explicit colors", () => {
-  const { html } = render(":::trio\nSetup | a.png | one\nProblem | b.png | two\nFix | c.mp4 | three {#abc}\n:::");
-  assert.match(html, /<div class="shot-trio" data-cols="3">/);
+test(":::row builds a row with inferred and explicit colors", () => {
+  const { html } = render(":::row\nSetup | a.png | one\nProblem | b.png | two\nFix | c.mp4 | three {#abc}\n:::");
+  assert.match(html, /<div class="shot-row" data-cols="3">/);
   assert.ok(html.includes("--item-color: var(--color-gold)"));
   assert.ok(html.includes("--item-color: var(--color-red)"));
   assert.ok(html.includes("--item-color: #abc"));
   assert.match(html, /<video class="shot-video" src="c.mp4"/);
-  assert.ok(html.includes('<span class="shot-trio-desc">two</span>'));
+  assert.ok(html.includes('<span class="shot-row-desc">two</span>'));
 });
 
 test("an unknown {color} name is ignored", () => {
-  const { html } = render(":::trio\nPlain | a.png | x {nope}\n:::");
+  const { html } = render(":::row\nPlain | a.png | x {nope}\n:::");
   assert.ok(!html.includes("has-color"));
 });
 
@@ -139,7 +139,7 @@ test("headings and images inside :::side and :::video bodies are rendered like t
 });
 
 test("render() can run inside another render() without sharing state", () => {
-  const md = "`a` and `b`\n\n:::trio\nX | a.png | d {cyan}\n:::";
+  const md = "`a` and `b`\n\n:::row\nX | a.png | d {cyan}\n:::";
   const nested = (name) => {
     ManeMD.render("`zzz` ![q](q.png)\n\n```\nnested\n```");
     return declared.has(name);
@@ -151,9 +151,9 @@ test("render() can run inside another render() without sharing state", () => {
 });
 
 test("blocks nest; each ::: closes the innermost block", () => {
-  const html = render(":::spoiler More\n:::trio\nSetup | a.png | one\n:::\n\n:::side\nNow | b.png\n\n:::tree\n- Root\n:::\n:::\n:::\nafter").html;
+  const html = render(":::spoiler More\n:::row\nSetup | a.png | one\n:::\n\n:::side\nNow | b.png\n\n:::tree\n- Root\n:::\n:::\n:::\nafter").html;
   const spoiler = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
-  assert.ok(spoiler.includes('class="shot-trio"'));
+  assert.ok(spoiler.includes('class="shot-row"'));
   assert.ok(spoiler.includes('class="shot-side'));
   assert.ok(spoiler.slice(spoiler.indexOf("shot-side-body")).includes('class="tree-view"'));
   assert.ok(!html.includes(":::"));
@@ -161,9 +161,9 @@ test("blocks nest; each ::: closes the innermost block", () => {
 });
 
 test("unclosed or malformed blocks stay literal text", () => {
-  assert.ok(render(":::trio\nSetup | a.png").html.includes(":::trio"));
+  assert.ok(render(":::row\nSetup | a.png").html.includes(":::row"));
   assert.ok(render(":::side\nno media here\n:::").html.includes(":::side"));
-  assert.ok(render("text :::trio\nSetup | a.png\n:::").html.includes("text :::trio"));
+  assert.ok(render("text :::row\nSetup | a.png\n:::").html.includes("text :::row"));
 });
 
 test("an unknown {option} is ignored, not a reason to drop the block", () => {
@@ -171,7 +171,7 @@ test("an unknown {option} is ignored, not a reason to drop the block", () => {
 });
 
 test("labels and paths are escaped", () => {
-  const { html } = render(':::trio\n<b>x</b> | a.png?"q | d\n:::');
+  const { html } = render(':::row\n<b>x</b> | a.png?"q | d\n:::');
   assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;"));
   assert.ok(!html.includes('a.png?"q'));
 });
@@ -180,7 +180,7 @@ test("the example renders", () => {
   const md = fs.readFileSync(path.join(ROOT, "example", "content.mane.md"), "utf8");
   const { meta, html } = render(md);
   assert.ok(meta.title);
-  for (const cls of ["shot-trio", "shot-side", "tree-view", "spoiler", "is-alert", "dim"]) {
+  for (const cls of ["shot-row", "shot-side", "tree-view", "spoiler", "is-alert", "dim"]) {
     assert.ok(html.includes(cls), cls);
   }
 });
